@@ -3,9 +3,12 @@
 
 #include <audioclient.h>
 #include <avrt.h>
-#include <functiondiscoverykeys_devpkey.h>
 #include <mmdeviceapi.h>
+#include <propkeydef.h>
 #include <windows.h>
+
+// DEFINE_PROPERTYKEY must be defined before the device property keys.
+#include <functiondiscoverykeys_devpkey.h>
 
 #include <chrono>
 #include <cwctype>
