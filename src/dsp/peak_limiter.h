@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 
-#if defined(__GNUC__) || defined(__clang__)
 /**
  * Stateful peak limiter that caps finite samples at a fixed ceiling.
  *
@@ -54,4 +53,3 @@ class PeakLimiter {
     float mGain = 1.0f;
     float mReleaseRate = 0.0f;
 };
-#endif
