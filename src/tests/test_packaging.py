@@ -83,7 +83,6 @@ class PackagingTests(unittest.TestCase):
                     "esac\n"
                     "exit 0\n"
                 ),
-                "strip": '#!/bin/sh\necho strip >> "$COMMAND_LOG"\n',
             }
             for name, content in commands.items():
                 executable = bin_dir / name
@@ -103,8 +102,9 @@ class PackagingTests(unittest.TestCase):
             )
             self.assertNotEqual(completed.returncode, 0)
             self.assertIn("No rule to make target", completed.stderr)
-            self.assertIn("--target decky_ear_tuner_backend", command_log.read_text())
-            self.assertNotIn("strip", command_log.read_text())
+            commands_run = command_log.read_text()
+            self.assertIn("native/build-current/package", commands_run)
+            self.assertIn("--target decky_ear_tuner_backend", commands_run)
             self.assertFalse((root / "release").exists())
 
 

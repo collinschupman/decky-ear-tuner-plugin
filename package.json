@@ -1,6 +1,6 @@
 {
   "name": "decky-ear-tuner-plugin",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "description": "Independent left and right audio processing profiles for Steam Deck headphones.",
   "private": true,
   "type": "module",

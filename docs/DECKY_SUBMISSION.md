@@ -76,7 +76,7 @@ With Decky Loader already installed, run from native Konsole:
 
 ```bash
 bash release/install-beta.sh \
-  /path/to/ear-tuner-0.1.0-beta.1.tar.gz \
+  /path/to/ear-tuner-0.1.0-beta.2.tar.gz \
   EXPECTED_SHA256
 ```
 

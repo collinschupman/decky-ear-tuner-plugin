@@ -12,10 +12,6 @@ command -v pnpm > /dev/null 2>&1 || {
     echo "ERROR: pnpm is required to package Ear Tuner." >&2
     exit 1
 }
-command -v strip > /dev/null 2>&1 || {
-    echo "ERROR: strip is required to package the native backend." >&2
-    exit 1
-}
 command -v cmake > /dev/null 2>&1 || {
     echo "ERROR: CMake is required to package Ear Tuner." >&2
     exit 1
@@ -27,8 +23,8 @@ command -v tar > /dev/null 2>&1 || {
 
 cd "${SCRIPT_DIR}"
 VERSION="$(node -p "require('./package.json').version")"
-BUILD_DIR="${SCRIPT_DIR}/native/build"
-BACKEND_BIN="${BUILD_DIR}/decky_ear_tuner_backend"
+VALIDATION_BUILD_DIR="${SCRIPT_DIR}/native/build-current/package"
+BACKEND_BIN="${SCRIPT_DIR}/native/build/decky_ear_tuner_backend"
 DECKY_API_DIR="$(dirname "$(node -p "require.resolve('@decky/api/package.json')")")"
 DECKY_UI_DIR="$(dirname "$(node -p "require.resolve('@decky/ui/package.json')")")"
 STAGE_DIR="$(mktemp -d)"
@@ -41,10 +37,10 @@ cmp -s "${DECKY_API_DIR}/LICENSE" "${DECKY_UI_DIR}/LICENSE" || {
 
 pnpm run typecheck
 pnpm run build:decky
-cmake -S native -B "${BUILD_DIR}" -DCMAKE_BUILD_TYPE=Release
-cmake --build "${BUILD_DIR}" --target decky_ear_tuner_backend --parallel
-cmake --build "${BUILD_DIR}" --parallel
-ctest --test-dir "${BUILD_DIR}" --output-on-failure
+cmake -S native -B "${VALIDATION_BUILD_DIR}" -DCMAKE_BUILD_TYPE=Release
+cmake --build "${VALIDATION_BUILD_DIR}" --target decky_ear_tuner_backend --parallel
+cmake --build "${VALIDATION_BUILD_DIR}" --parallel
+ctest --test-dir "${VALIDATION_BUILD_DIR}" --output-on-failure
 
 [[ -f dist/index.js ]] || {
     echo "ERROR: Decky bundle was not created at dist/index.js." >&2
@@ -55,10 +51,9 @@ ctest --test-dir "${BUILD_DIR}" --output-on-failure
     exit 1
 }
 [[ -x "${BACKEND_BIN}" ]] || {
-    echo "ERROR: Native backend was not created at ${BACKEND_BIN}." >&2
+    echo "ERROR: Reviewed native backend was not found at ${BACKEND_BIN}." >&2
     exit 1
 }
-strip --strip-unneeded "${BACKEND_BIN}"
 
 mkdir -p "${STAGE_DIR}/dist/assets" "${STAGE_DIR}/licenses" "${STAGE_DIR}/native/build"
 cp LICENSE package.json plugin.json main.py service.sh "${STAGE_DIR}/"
