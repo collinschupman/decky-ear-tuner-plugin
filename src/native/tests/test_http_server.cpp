@@ -21,6 +21,7 @@ class HttpServerHarness {
     HttpServerHarness()
     {
         mServer.mPort = 0;
+        mServer.mRequireAuthentication = true;
         mServer.mToken = std::string(64, 'a');
     }
 
@@ -305,6 +306,7 @@ TEST_CASE("POSIX HTTP server refuses missing or malformed server credentials")
     EarTunerControlState control;
     for (const auto &token : {std::string(""), std::string(64, 'z')}) {
         PosixHttpServerState state;
+        state.mRequireAuthentication = true;
         state.mToken = token;
         RunHttpServer(control, state);
         REQUIRE(state.mServerFd.load() == -1);

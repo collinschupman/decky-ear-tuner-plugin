@@ -15,17 +15,17 @@ before moving the Plugin Database submodule.
 - [x] Repository and `plugin.json` preview URL are publicly accessible.
 - [x] Formatting, Python tests, frontend tests, type checking, build, native
       tests, packaging, and archive inspection pass.
-- [x] CI and CodeQL pass for the published release tree.
+- [ ] CI and CodeQL pass for the published release tree.
 - [x] Production dependency audit reports no known vulnerabilities; remaining
       audit findings are confined to build-only dependencies.
-- [x] The packaged plugin loads in Game Mode, enables cleanly, plays the bundled
+- [ ] The packaged plugin loads in Game Mode, enables cleanly, plays the bundled
       sample, applies its focus modes, and leaves backend diagnostics healthy.
 
 ## Candidate artifact
 
 - Version: `0.1.0-beta.2`
 - Archive: `release/ear-tuner-0.1.0-beta.2.tar.gz`
-- SHA-256: `dc3c1f6bdf520ba7bfd26e847bd3428461032b47571449de98bcac0a6c2b6a65`
+- SHA-256: `6a8aa0ad9e1750def7327f6abb51c2555c159c412cea7851c8fe64c1311ec599`
 - Native dependencies: `libpipewire-0.3`, `libm`, `libc`, and the system ELF
   loader. The tracked executable includes the LLVM C++ runtime; see
   `THIRD_PARTY_NOTICES.md`.

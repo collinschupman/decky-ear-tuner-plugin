@@ -9,7 +9,9 @@ class BackendClientTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.logger = Mock()
         self.client = BackendClient(
-            "http://127.0.0.1:19285/api/v1/control", self.logger
+            "http://127.0.0.1:19285/api/v1/control",
+            self.logger,
+            authenticated=True,
         )
 
     async def test_apply_serializes_shared_channel_settings(self):
@@ -85,7 +87,7 @@ class BackendClientTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_request_runs_authenticated_client_off_event_loop(self):
         with patch("ear_tuner.backend_client.control_request") as request:
-            await BackendClient._request(
+            await self.client._request(
                 "http://127.0.0.1:19285/api/v1/control", timeout=7
             )
         request.assert_called_once_with("http://127.0.0.1:19285/api/v1/control", 7)

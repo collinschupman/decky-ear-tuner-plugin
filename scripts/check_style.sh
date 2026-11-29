@@ -33,13 +33,14 @@ cd "${ROOT_DIR}"
 CPP_FILES=()
 while IFS= read -r file_path; do
     CPP_FILES+=("${file_path}")
-done < <(find src/native src/dsp -type f \( -name '*.h' -o -name '*.cpp' \))
+done < <(find src/native src/dsp -type f \( -name '*.h' -o -name '*.cpp' -o -name '*.mm' \))
 
 "${PRETTIER}" --check .
 "${RUFF}" check main.py src/ear_tuner src/tests
 "${RUFF}" format --check main.py src/ear_tuner src/tests
 "${CLANG_FORMAT}" --dry-run --Werror "${CPP_FILES[@]}"
-"${CMAKE_FORMAT}" --check native/CMakeLists.txt native/cmake/check_rtsan_guard.cmake
+"${CMAKE_FORMAT}" --check native/CMakeLists.txt native/cmake/check_rtsan_guard.cmake \
+    native/cmake/windows.cmake
 "${SHFMT}" -d -i 4 -ci -sr \
     install-decky.sh service.sh uninstall-decky.sh update-decky.sh \
     .githooks/pre-push scripts/*.sh

@@ -109,7 +109,7 @@ HEALTH_CHECK_INTERVAL_SECONDS = 2
 
 
 audio_routing = AudioRoutingScriptAdapter(script_directory, decky.logger)
-backend_client = BackendClient(CONTROL_API_URL, decky.logger)
+backend_client = BackendClient(CONTROL_API_URL, decky.logger, authenticated=True)
 
 
 class Plugin:

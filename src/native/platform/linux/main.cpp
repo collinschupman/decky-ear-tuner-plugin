@@ -40,6 +40,7 @@ void DestroyStreams(AudioState &state)
 int main(int argc, char *argv[])
 {
     PosixHttpServerState httpState;
+    httpState.mRequireAuthentication = true;
     try {
         if (argc != 3 || std::string(argv[1]) != "--control-token-file") {
             throw std::runtime_error("Usage: decky_ear_tuner_backend --control-token-file PATH");
