@@ -164,8 +164,8 @@ class SmartFilterServiceTests(unittest.TestCase):
 
     def test_start_uses_packaged_credentials_helper_when_source_is_excluded(self):
         source = self.root / "src" / "ear_tuner" / "control_credentials.py"
-        packaged = self.root / "ear_tuner" / "control_credentials.py"
-        packaged.parent.mkdir()
+        packaged = self.root / "py_modules" / "ear_tuner" / "control_credentials.py"
+        packaged.parent.mkdir(parents=True)
         source.rename(packaged)
 
         completed = self._run_service("start")
@@ -173,6 +173,28 @@ class SmartFilterServiceTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertTrue((self.runtime / "ear-tuner" / "control.token").exists())
         self.assertIn("Ear Tuner started", completed.stdout)
+
+    def test_store_layout_starts_packaged_backend_and_helper(self):
+        (self.root / "main.py").touch()
+        packaged_script = self.root / "bin" / "service.sh"
+        self.service_script.rename(packaged_script)
+        self.service_script = packaged_script
+        packaged_backend = self.root / "bin" / "decky_ear_tuner_backend"
+        self.backend.rename(packaged_backend)
+        packaged_script.chmod(0o644)
+        packaged_backend.chmod(0o644)
+        source = self.root / "src" / "ear_tuner" / "control_credentials.py"
+        packaged = self.root / "py_modules" / "ear_tuner" / "control_credentials.py"
+        packaged.parent.mkdir(parents=True)
+        source.rename(packaged)
+
+        completed = self._run_service("start")
+
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertIn("Ear Tuner started", completed.stdout)
+        self.assertIn("backend development", self._commands())
+        self.assertTrue((self.runtime / "ear-tuner" / "control.token").exists())
+        self.assertTrue(os.access(packaged_backend, os.X_OK))
 
     def test_start_leaves_output_selection_to_wireplumber(self):
         completed = self._run_service("start")

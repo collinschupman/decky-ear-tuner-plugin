@@ -1,11 +1,16 @@
 #!/bin/bash
 
 SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+if [[ "$(basename "${SCRIPT_DIR}")" == "bin" && -f "${SCRIPT_DIR}/../main.py" ]]; then
+    SCRIPT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+fi
 
 DEVELOPMENT_BACKEND_BIN="${SCRIPT_DIR}/native/build-current/decky_ear_tuner_backend"
 RELEASE_BACKEND_BIN="${SCRIPT_DIR}/native/build/decky_ear_tuner_backend"
 if [[ -x "${DEVELOPMENT_BACKEND_BIN}" ]]; then
     BACKEND_BIN="${DEVELOPMENT_BACKEND_BIN}"
+elif [[ -f "${SCRIPT_DIR}/bin/decky_ear_tuner_backend" ]]; then
+    BACKEND_BIN="${SCRIPT_DIR}/bin/decky_ear_tuner_backend"
 else
     BACKEND_BIN="${RELEASE_BACKEND_BIN}"
 fi
@@ -23,6 +28,9 @@ run_host() {
 
 CREDENTIALS_HELPER="${SCRIPT_DIR}/src/ear_tuner/control_credentials.py"
 if [[ ! -f "${CREDENTIALS_HELPER}" ]]; then
+    CREDENTIALS_HELPER="${SCRIPT_DIR}/py_modules/ear_tuner/control_credentials.py"
+fi
+if [[ ! -f "${CREDENTIALS_HELPER}" ]]; then
     CREDENTIALS_HELPER="${SCRIPT_DIR}/ear_tuner/control_credentials.py"
 fi
 # shellcheck disable=SC2016 # Expanded by the host shell.
@@ -36,8 +44,12 @@ control_request() {
 
 start_backend() {
     stop_backend
-    if [[ ! -x "${BACKEND_BIN}" ]]; then
+    if [[ ! -f "${BACKEND_BIN}" ]]; then
         echo "ERROR: ${BACKEND_BIN} not found" >&2
+        return 1
+    fi
+    if [[ ! -x "${BACKEND_BIN}" ]] && ! run_host chmod u+x "${BACKEND_BIN}"; then
+        echo "ERROR: ${BACKEND_BIN} is not executable" >&2
         return 1
     fi
     local token_file

@@ -3,6 +3,10 @@
 #include "ear_tuner/focus_types.h"
 #include "http/http_parse.h"
 
+#ifndef _WIN32
+#include <sys/stat.h>
+#include <sys/un.h>
+#endif
 #include <cerrno>
 #include <cstring>
 #include <iostream>
@@ -207,40 +211,118 @@ void RunHttpServer(EarTunerControlState &controlState, PosixHttpServerState &ser
         std::cerr << "native http initialization failed: " << runtime.Error() << "\n";
         return;
     }
-    const auto serverFd = socket(AF_INET, SOCK_STREAM, 0);
+    const bool unixSocket = !serverState.mSocketPath.empty();
+#ifdef _WIN32
+    if (unixSocket) {
+        std::cerr << "native control Unix sockets are not supported on Windows\n";
+        return;
+    }
+#endif
+    if (unixSocket && !serverState.mRequireAuthentication) {
+        std::cerr << "native control Unix sockets require authentication\n";
+        return;
+    }
+    sockaddr_storage address{};
+    int addressLength = 0;
+#ifndef _WIN32
+    struct stat socketInfo{};
+    if (unixSocket) {
+        const auto separator = serverState.mSocketPath.find_last_of('/');
+        struct stat directoryInfo{};
+        const auto directory = serverState.mSocketPath.substr(0, separator);
+        if (separator == std::string::npos || separator == 0 ||
+            lstat(directory.c_str(), &directoryInfo) != 0 || !S_ISDIR(directoryInfo.st_mode) ||
+            directoryInfo.st_uid != geteuid() || (directoryInfo.st_mode & 0777) != 0700) {
+            std::cerr << "native control socket requires a private user-owned directory\n";
+            return;
+        }
+        auto *unixAddress = reinterpret_cast<sockaddr_un *>(&address);
+        if (serverState.mSocketPath.size() >= sizeof(unixAddress->sun_path)) {
+            std::cerr << "native control socket path is too long\n";
+            return;
+        }
+        unixAddress->sun_family = AF_UNIX;
+        std::memcpy(unixAddress->sun_path, serverState.mSocketPath.c_str(),
+                    serverState.mSocketPath.size() + 1);
+        addressLength = sizeof(*unixAddress);
+        struct stat oldSocket{};
+        if (lstat(unixAddress->sun_path, &oldSocket) == 0) {
+            if (!S_ISSOCK(oldSocket.st_mode) || oldSocket.st_uid != geteuid()) {
+                std::cerr << "native control socket path is not a user-owned socket\n";
+                return;
+            }
+            const int probe = socket(AF_UNIX, SOCK_STREAM, 0);
+            if (probe < 0) {
+                std::cerr << "native control socket probe failed: " << std::strerror(errno) << "\n";
+                return;
+            }
+            const int connected =
+                connect(probe, reinterpret_cast<sockaddr *>(unixAddress), sizeof(*unixAddress));
+            const int connectError = errno;
+            close(probe);
+            if (connected == 0 || connectError != ECONNREFUSED ||
+                unlink(unixAddress->sun_path) != 0) {
+                std::cerr << "native control socket is already in use or cannot be removed\n";
+                return;
+            }
+        } else if (errno != ENOENT) {
+            std::cerr << "native control socket inspection failed: " << std::strerror(errno)
+                      << "\n";
+            return;
+        }
+    } else
+#endif
+    {
+        auto *tcpAddress = reinterpret_cast<sockaddr_in *>(&address);
+        tcpAddress->sin_family = AF_INET;
+        tcpAddress->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        tcpAddress->sin_port = htons(serverState.mPort);
+        addressLength = sizeof(*tcpAddress);
+    }
+    const auto serverFd = socket(unixSocket ? AF_UNIX : AF_INET, SOCK_STREAM, 0);
     if (serverFd == HttpSocket::kInvalid) {
         std::cerr << "native http socket failed: " << HttpSocket::ErrorMessage() << "\n";
         return;
     }
-    int reuseAddress = 1;
+    if (!unixSocket) {
+        int reuseAddress = 1;
 #ifdef _WIN32
-    constexpr int reuseOption = SO_EXCLUSIVEADDRUSE;
+        constexpr int reuseOption = SO_EXCLUSIVEADDRUSE;
 #else
-    constexpr int reuseOption = SO_REUSEADDR;
+        constexpr int reuseOption = SO_REUSEADDR;
 #endif
-    if (setsockopt(serverFd, SOL_SOCKET, reuseOption, reinterpret_cast<const char *>(&reuseAddress),
-                   sizeof(reuseAddress)) != 0) {
-        std::cerr << "native http address option failed: " << HttpSocket::ErrorMessage() << "\n";
-        HttpSocket::Close(serverFd);
-        return;
+        if (setsockopt(serverFd, SOL_SOCKET, reuseOption,
+                       reinterpret_cast<const char *>(&reuseAddress), sizeof(reuseAddress)) != 0) {
+            std::cerr << "native http address option failed: " << HttpSocket::ErrorMessage()
+                      << "\n";
+            HttpSocket::Close(serverFd);
+            return;
+        }
     }
 
-    sockaddr_in address{};
-    address.sin_family = AF_INET;
-    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    address.sin_port = htons(serverState.mPort);
-
     if (!MakeNonblocking(serverFd) ||
-        bind(serverFd, reinterpret_cast<sockaddr *>(&address), sizeof(address)) < 0 ||
+        bind(serverFd, reinterpret_cast<sockaddr *>(&address), addressLength) < 0 ||
         listen(serverFd, 5) < 0) {
         std::cerr << "native http setup failed: " << HttpSocket::ErrorMessage() << "\n";
         HttpSocket::Close(serverFd);
         serverState.mServerFd.store(HttpSocket::kInvalid, std::memory_order_relaxed);
         return;
     }
+#ifndef _WIN32
+    if (unixSocket && lstat(serverState.mSocketPath.c_str(), &socketInfo) != 0) {
+        std::cerr << "native control socket inspection failed: " << std::strerror(errno) << "\n";
+        HttpSocket::Close(serverFd);
+        return;
+    }
+#endif
     serverState.mServerFd.store(serverFd, std::memory_order_relaxed);
 
-    std::cout << "native http: listening on 127.0.0.1:" << serverState.mPort << std::endl;
+    if (unixSocket) {
+        std::cout << "native control EarTunerUnixControlV1: listening on "
+                  << serverState.mSocketPath << std::endl;
+    } else {
+        std::cout << "native http: listening on 127.0.0.1:" << serverState.mPort << std::endl;
+    }
     constexpr char kOkResponse[] =
         "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n"
         "X-Ear-Tuner-API-Version: 1\r\n"
@@ -365,4 +447,12 @@ void RunHttpServer(EarTunerControlState &controlState, PosixHttpServerState &ser
     }
     serverState.mServerFd.store(HttpSocket::kInvalid, std::memory_order_relaxed);
     HttpSocket::Close(serverFd);
+#ifndef _WIN32
+    struct stat currentSocket{};
+    if (unixSocket && lstat(serverState.mSocketPath.c_str(), &currentSocket) == 0 &&
+        currentSocket.st_dev == socketInfo.st_dev && currentSocket.st_ino == socketInfo.st_ino &&
+        unlink(serverState.mSocketPath.c_str()) != 0) {
+        std::cerr << "native control socket cleanup failed: " << std::strerror(errno) << "\n";
+    }
+#endif
 }

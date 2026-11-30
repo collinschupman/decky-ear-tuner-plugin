@@ -7,7 +7,8 @@ import sys
 
 script_directory = os.path.dirname(os.path.abspath(__file__))
 source_directory = os.path.join(script_directory, "src")
-for import_directory in (script_directory, source_directory):
+packaged_directory = os.path.join(script_directory, "py_modules")
+for import_directory in (script_directory, packaged_directory, source_directory):
     if import_directory not in sys.path:
         sys.path.insert(0, import_directory)
 

@@ -59,8 +59,8 @@ NORMALIZED_CONTENTS=""
 while IFS= read -r archive_path; do
     NORMALIZED_CONTENTS+="${archive_path#./}"$'\n'
 done <<< "${ARCHIVE_CONTENTS}"
-for required_file in package.json plugin.json main.py service.sh dist/index.js \
-    native/build/decky_ear_tuner_backend ear_tuner/application_service.py; do
+for required_file in package.json plugin.json main.py bin/service.sh dist/index.js \
+    bin/decky_ear_tuner_backend py_modules/ear_tuner/application_service.py; do
     grep -Fxq "${required_file}" <<< "${NORMALIZED_CONTENTS}" ||
         fail "Release archive is missing ${required_file}."
 done
@@ -71,14 +71,17 @@ mkdir -p "${PLUGINS_DIR}"
 STAGE_DIR="$(mktemp -d "${DECKY_HOME}/.ear-tuner.stage.XXXXXX")"
 BACKUP_DIR="${DECKY_HOME}/.ear-tuner.backup.$$"
 
-tar -xzf "${ARCHIVE}" -C "${STAGE_DIR}"
+tar -xzf "${ARCHIVE}" --no-same-owner -C "${STAGE_DIR}"
 [[ -f "${STAGE_DIR}/plugin.json" ]] || fail "Release extraction did not produce plugin.json."
-[[ -x "${STAGE_DIR}/native/build/decky_ear_tuner_backend" ]] ||
+[[ -x "${STAGE_DIR}/bin/decky_ear_tuner_backend" ]] ||
     fail "Release extraction did not produce an executable native backend."
 
-if [[ -x "${PLUGIN_DIR}/service.sh" ]]; then
+if [[ -f "${PLUGIN_DIR}/bin/service.sh" ]]; then
     echo "==> Stopping the installed Ear Tuner service"
-    "${PLUGIN_DIR}/service.sh" stop || true
+    bash "${PLUGIN_DIR}/bin/service.sh" stop || true
+elif [[ -f "${PLUGIN_DIR}/service.sh" ]]; then
+    echo "==> Stopping the installed Ear Tuner service"
+    bash "${PLUGIN_DIR}/service.sh" stop || true
 fi
 
 if [[ -e "${PLUGIN_DIR}" ]]; then

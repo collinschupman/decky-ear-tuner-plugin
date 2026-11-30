@@ -8,6 +8,8 @@ class AudioRoutingScriptAdapter:
 
     def __init__(self, script_directory: str, logger):
         self._service_script = os.path.join(script_directory, "service.sh")
+        if not os.path.isfile(self._service_script):
+            self._service_script = os.path.join(script_directory, "bin", "service.sh")
         self._logger = logger
 
     async def execution_environment(self) -> dict[str, str]:
@@ -53,6 +55,7 @@ class AudioRoutingScriptAdapter:
     async def execute(self, command: str) -> bool:
         try:
             process = await asyncio.create_subprocess_exec(
+                "bash",
                 self._service_script,
                 command,
                 stdout=asyncio.subprocess.PIPE,
@@ -86,6 +89,7 @@ class AudioRoutingScriptAdapter:
     async def check(self, command: str) -> bool:
         try:
             process = await asyncio.create_subprocess_exec(
+                "bash",
                 self._service_script,
                 command,
                 stdout=asyncio.subprocess.DEVNULL,
@@ -102,6 +106,7 @@ class AudioRoutingScriptAdapter:
     async def current_output(self) -> str | None:
         try:
             process = await asyncio.create_subprocess_exec(
+                "bash",
                 self._service_script,
                 "output-id",
                 stdout=asyncio.subprocess.PIPE,

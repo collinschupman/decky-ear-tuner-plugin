@@ -13,6 +13,7 @@ struct PosixHttpServerState {
     std::atomic<bool> mStopRequested{false};
     uint16_t mPort = 19285;
     bool mRequireAuthentication = false;
+    std::string mSocketPath;
     std::string mToken;
     std::function<std::string()> mDiagnostics;
 };

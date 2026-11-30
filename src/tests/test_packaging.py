@@ -2,14 +2,84 @@ import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 class PackagingTests(unittest.TestCase):
+    def test_release_archive_uses_neutral_ownership_and_preserves_executable_modes(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            script = root / "scripts" / "package_decky.sh"
+            script.parent.mkdir()
+            shutil.copyfile(ROOT / "scripts" / "package_decky.sh", script)
+            shutil.copyfile(
+                ROOT / "scripts" / "install_beta.sh",
+                root / "scripts" / "install_beta.sh",
+            )
+            for name in (
+                "LICENSE",
+                "package.json",
+                "plugin.json",
+                "main.py",
+                "service.sh",
+            ):
+                (root / name).write_text(name, encoding="utf-8")
+            (root / "docs").mkdir()
+            (root / "docs" / "THIRD_PARTY_NOTICES.md").write_text("notices")
+            (root / "dist" / "assets").mkdir(parents=True)
+            (root / "dist" / "index.js").write_text("bundle")
+            (root / "dist" / "assets" / "sample.wav").write_bytes(b"sample")
+            (root / "py_modules" / "ear_tuner").mkdir(parents=True)
+            (root / "py_modules" / "ear_tuner" / "application_service.py").touch()
+            backend = root / "native" / "build" / "decky_ear_tuner_backend"
+            backend.parent.mkdir(parents=True)
+            backend.write_text("test backend")
+            backend.chmod(0o755)
+            license_dir = root / "decky"
+            license_dir.mkdir()
+            (license_dir / "LICENSE").write_text("test license")
+            fake_bin = root / "fake-bin"
+            fake_bin.mkdir()
+            commands = {
+                "node": (
+                    "#!/bin/sh\n"
+                    'case "$*" in\n'
+                    "  *version*) echo 0.1.0 ;;\n"
+                    f'  *) echo "{license_dir}/package.json" ;;\n'
+                    "esac\n"
+                ),
+                "pnpm": "#!/bin/sh\nexit 0\n",
+                "cmake": "#!/bin/sh\nexit 0\n",
+                "ctest": "#!/bin/sh\nexit 0\n",
+            }
+            for name, content in commands.items():
+                command = fake_bin / name
+                command.write_text(content)
+                command.chmod(0o755)
+            result = subprocess.run(
+                ["bash", str(script)],
+                env={**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}"},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            with tarfile.open(root / "release" / "ear-tuner-0.1.0.tar.gz") as archive:
+                for member in archive.getmembers():
+                    self.assertEqual((member.uid, member.gid), (0, 0), member.name)
+                    self.assertIn(member.uname, ("", "root"))
+                    self.assertIn(member.gname, ("", "root"))
+                for name in ("./bin/service.sh", "./bin/decky_ear_tuner_backend"):
+                    self.assertTrue(archive.getmember(name).mode & 0o111)
+
     @unittest.skipUnless(shutil.which("node"), "Node.js is required for build staging")
     def test_staged_runtime_imports_without_source_and_excludes_development_files(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -20,10 +90,24 @@ class PackagingTests(unittest.TestCase):
             source = root / "src" / "ear_tuner"
             shutil.copytree(ROOT / "src" / "ear_tuner", source)
             (source / "control.token").write_text("must not ship")
-            destination = root / "ear_tuner"
-            destination.mkdir()
-            (destination / "obsolete.py").touch()
+            old_destination = root / "ear_tuner"
+            old_destination.mkdir()
+            (old_destination / "personal-file").write_text("preserve")
             shutil.copyfile(ROOT / "main.py", root / "main.py")
+            shutil.copyfile(ROOT / "service.sh", root / "service.sh")
+            notices = root / "docs" / "THIRD_PARTY_NOTICES.md"
+            notices.parent.mkdir()
+            notices.write_text("test notices")
+            for package in ("api", "ui"):
+                license_file = root / "node_modules" / "@decky" / package / "LICENSE"
+                license_file.parent.mkdir(parents=True)
+                license_file.write_text("test license")
+            backend = root / "native" / "build" / "decky_ear_tuner_backend"
+            backend.parent.mkdir(parents=True)
+            shutil.copyfile(
+                ROOT / "native" / "build" / "decky_ear_tuner_backend", backend
+            )
+            destination = root / "py_modules" / "ear_tuner"
 
             completed = subprocess.run(
                 ["node", str(script)], capture_output=True, text=True, check=False
@@ -31,9 +115,37 @@ class PackagingTests(unittest.TestCase):
             self.assertEqual(completed.returncode, 0, completed.stderr)
             self.assertEqual(
                 {path.name for path in destination.iterdir()},
-                {path.name for path in source.glob("*.py")},
+                {path.name for path in source.glob("*.py")} | {".ear-tuner-generated"},
             )
-            (root / "src").rename(root / "excluded-src")
+            for module in (
+                "macos_desktop.py",
+                "macos_service.py",
+                "windows_desktop.py",
+                "windows_service.py",
+            ):
+                self.assertFalse((destination / module).exists())
+            self.assertEqual(
+                (old_destination / "personal-file").read_text(), "preserve"
+            )
+            artifact = root / "artifact"
+            artifact.mkdir()
+            archive = root / "store.zip"
+            with zipfile.ZipFile(archive, "w") as store_zip:
+                store_zip.write(root / "main.py", "main.py")
+                for directory in ("py_modules", "bin", "dist"):
+                    for file in (root / directory).rglob("*"):
+                        if file.is_file():
+                            store_zip.write(file, file.relative_to(root))
+            with zipfile.ZipFile(archive) as store_zip:
+                store_zip.extractall(artifact)
+            self.assertTrue((artifact / "bin" / "service.sh").is_file())
+            self.assertTrue((artifact / "bin" / "decky_ear_tuner_backend").is_file())
+            self.assertFalse(os.access(artifact / "bin" / "service.sh", os.X_OK))
+            self.assertFalse(
+                os.access(artifact / "bin" / "decky_ear_tuner_backend", os.X_OK)
+            )
+            self.assertTrue((artifact / "dist" / "licenses" / "LGPL-2.1.txt").is_file())
+            self.assertTrue((artifact / "dist" / "THIRD_PARTY_NOTICES.md").is_file())
             imported = subprocess.run(
                 [
                     sys.executable,
@@ -42,12 +154,54 @@ class PackagingTests(unittest.TestCase):
                     "import sys; sys.path.insert(0, '.'); import main; "
                     "from ear_tuner.control_credentials import control_request",
                 ],
-                cwd=root,
+                cwd=artifact,
                 capture_output=True,
                 text=True,
                 check=False,
             )
             self.assertEqual(imported.returncode, 0, imported.stderr)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for build staging")
+    def test_staging_refuses_unowned_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            script = root / "scripts" / "stage_runtime.mjs"
+            script.parent.mkdir()
+            shutil.copyfile(ROOT / "scripts" / "stage_runtime.mjs", script)
+            shutil.copytree(ROOT / "src" / "ear_tuner", root / "src" / "ear_tuner")
+            backend = root / "native" / "build" / "decky_ear_tuner_backend"
+            backend.parent.mkdir(parents=True)
+            shutil.copyfile(
+                ROOT / "native" / "build" / "decky_ear_tuner_backend", backend
+            )
+            destination = root / "py_modules" / "ear_tuner"
+            destination.mkdir(parents=True)
+            unowned = destination / "personal.py"
+            unowned.write_text("preserve")
+            completed = subprocess.run(
+                ["node", str(script)], capture_output=True, text=True
+            )
+            self.assertNotEqual(completed.returncode, 0)
+            self.assertIn("Refusing to overwrite unowned", completed.stderr)
+            self.assertEqual(unowned.read_text(), "preserve")
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for build staging")
+    def test_staging_rejects_stale_native_backend(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            script = root / "scripts" / "stage_runtime.mjs"
+            script.parent.mkdir()
+            shutil.copyfile(ROOT / "scripts" / "stage_runtime.mjs", script)
+            shutil.copytree(ROOT / "src" / "ear_tuner", root / "src" / "ear_tuner")
+            backend = root / "native" / "build" / "decky_ear_tuner_backend"
+            backend.parent.mkdir(parents=True)
+            backend.write_text("obsolete backend")
+            completed = subprocess.run(
+                ["node", str(script)], capture_output=True, text=True
+            )
+            self.assertNotEqual(completed.returncode, 0)
+            self.assertIn("Native backend is stale", completed.stderr)
+            self.assertFalse((root / "bin").exists())
 
     def test_packaging_requires_backend_target_even_when_a_stale_binary_exists(self):
         with tempfile.TemporaryDirectory() as directory:

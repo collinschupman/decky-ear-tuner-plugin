@@ -5,6 +5,7 @@
 
 #include <arpa/inet.h>
 #include <sys/socket.h>
+#include <sys/un.h>
 #include <unistd.h>
 #include <chrono>
 #include <cstdlib>
@@ -18,14 +19,27 @@ namespace {
 
 class HttpServerHarness {
    public:
-    HttpServerHarness()
+    explicit HttpServerHarness(bool unixSocket = true)
     {
-        mServer.mPort = 0;
         mServer.mRequireAuthentication = true;
+        if (unixSocket) {
+            char directory[] = "/tmp/ear-tuner-http-XXXXXX";
+            REQUIRE(mkdtemp(directory) != nullptr);
+            mDirectory = directory;
+            mServer.mSocketPath = mDirectory + "/control.sock";
+        } else {
+            mServer.mPort = 0;
+        }
         mServer.mToken = std::string(64, 'a');
     }
 
-    ~HttpServerHarness() { Stop(); }
+    ~HttpServerHarness()
+    {
+        Stop();
+        if (!mDirectory.empty()) {
+            rmdir(mDirectory.c_str());
+        }
+    }
 
     void Stop()
     {
@@ -73,29 +87,30 @@ class HttpServerHarness {
 
     int Connect() const
     {
-        const int fd = socket(AF_INET, SOCK_STREAM, 0);
+        const bool unixSocket = !mServer.mSocketPath.empty();
+        const int fd = socket(unixSocket ? AF_UNIX : AF_INET, SOCK_STREAM, 0);
         REQUIRE(fd >= 0);
-        sockaddr_in address{};
-        address.sin_family = AF_INET;
-        address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-        address.sin_port = htons(Port());
-        REQUIRE(connect(fd, reinterpret_cast<sockaddr *>(&address), sizeof(address)) == 0);
+        if (unixSocket) {
+            sockaddr_un address{};
+            address.sun_family = AF_UNIX;
+            std::strncpy(address.sun_path, mServer.mSocketPath.c_str(),
+                         sizeof(address.sun_path) - 1);
+            REQUIRE(connect(fd, reinterpret_cast<sockaddr *>(&address), sizeof(address)) == 0);
+        } else {
+            sockaddr_in address{};
+            socklen_t addressSize = sizeof(address);
+            REQUIRE(getsockname(mServer.mServerFd.load(), reinterpret_cast<sockaddr *>(&address),
+                                &addressSize) == 0);
+            REQUIRE(connect(fd, reinterpret_cast<sockaddr *>(&address), sizeof(address)) == 0);
+        }
         timeval timeout{2, 0};
         REQUIRE(setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) == 0);
         return fd;
     }
 
-    uint16_t Port() const
-    {
-        sockaddr_in address{};
-        socklen_t addressSize = sizeof(address);
-        const int serverFd = mServer.mServerFd.load(std::memory_order_relaxed);
-        REQUIRE(serverFd >= 0);
-        REQUIRE(getsockname(serverFd, reinterpret_cast<sockaddr *>(&address), &addressSize) == 0);
-        return ntohs(address.sin_port);
-    }
-
     EarTunerControlState mControl;
+
+    const std::string &SocketPath() const { return mServer.mSocketPath; }
 
     void SetDiagnostics(std::function<std::string()> diagnostics)
     {
@@ -105,9 +120,21 @@ class HttpServerHarness {
    private:
     PosixHttpServerState mServer;
     std::thread mThread;
+    std::string mDirectory;
 };
 
 }  // namespace
+
+TEST_CASE("HTTP server retains authenticated loopback transport for desktop")
+{
+    HttpServerHarness server(false);
+    server.Start();
+    REQUIRE(server.WaitUntilReady());
+    REQUIRE(server.Request("/api/v1/control?focus_enabled=1", "").find("401 Unauthorized") !=
+            std::string::npos);
+    REQUIRE(server.Request("/api/v1/control?focus_enabled=1").find("200 OK") != std::string::npos);
+    REQUIRE(server.mControl.mFocusEnabled.load());
+}
 
 TEST_CASE("POSIX HTTP server exposes read-only diagnostics")
 {
@@ -311,6 +338,51 @@ TEST_CASE("POSIX HTTP server refuses missing or malformed server credentials")
         RunHttpServer(control, state);
         REQUIRE(state.mServerFd.load() == -1);
     }
+}
+
+TEST_CASE("POSIX control socket refuses an active listener and preserves the socket")
+{
+    HttpServerHarness server;
+    server.Start();
+    REQUIRE(server.WaitUntilReady());
+    EarTunerControlState control;
+    PosixHttpServerState second;
+    second.mRequireAuthentication = true;
+    second.mToken = std::string(64, 'a');
+    second.mSocketPath = server.SocketPath();
+    RunHttpServer(control, second);
+    REQUIRE(second.mServerFd.load() == -1);
+    REQUIRE(server.Request("/api/v1/control?focus_enabled=1").find("200 OK") != std::string::npos);
+}
+
+TEST_CASE("POSIX control socket recovers stale sockets but refuses regular files")
+{
+    HttpServerHarness server;
+    sockaddr_un address{};
+    address.sun_family = AF_UNIX;
+    std::strncpy(address.sun_path, server.SocketPath().c_str(), sizeof(address.sun_path) - 1);
+    const int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    REQUIRE(fd >= 0);
+    REQUIRE(bind(fd, reinterpret_cast<sockaddr *>(&address), sizeof(address)) == 0);
+    close(fd);
+    server.Start();
+    REQUIRE(server.WaitUntilReady());
+    REQUIRE(server.Request("/api/v1/control?focus_enabled=1").find("200 OK") != std::string::npos);
+    server.Stop();
+    REQUIRE(access(address.sun_path, F_OK) != 0);
+    {
+        std::ofstream file(address.sun_path);
+        file << "preserve";
+    }
+    EarTunerControlState control;
+    PosixHttpServerState state;
+    state.mRequireAuthentication = true;
+    state.mToken = std::string(64, 'a');
+    state.mSocketPath = server.SocketPath();
+    RunHttpServer(control, state);
+    REQUIRE(state.mServerFd.load() == -1);
+    REQUIRE(access(address.sun_path, F_OK) == 0);
+    REQUIRE(unlink(address.sun_path) == 0);
 }
 
 TEST_CASE("Native control token reader rejects unsafe paths and permissions")

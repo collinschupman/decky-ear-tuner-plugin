@@ -1,13 +1,13 @@
-"""Private per-login credentials for the native loopback API."""
+"""Private per-login credentials and transport for the native control API."""
 
 import http.client
 import os
 import secrets
 import shutil
+import socket
 import stat
 import subprocess
 import sys
-import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -133,9 +133,15 @@ def read_control_token() -> str:
     return _read_local_token()
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
+class _UnixHTTPConnection(http.client.HTTPConnection):
+    def __init__(self, path: str, timeout: int):
+        super().__init__("localhost", timeout=timeout)
+        self._path = path
+
+    def connect(self) -> None:
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(self._path)
 
 
 def control_request(url: str, timeout: int, *, local: bool = False) -> bytes:
@@ -147,10 +153,46 @@ def control_request(url: str, timeout: int, *, local: bool = False) -> bytes:
         or parsed.password
     ):
         raise ValueError("Native control requests must use IPv4 loopback HTTP")
-    token = _read_local_token() if local else read_control_token()
-    request = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
-    with opener.open(request, timeout=timeout) as response:
+    if os.environ.get("FLATPAK_ID") and not local:
+        if not shutil.which("flatpak-spawn"):
+            raise OSError("flatpak-spawn is required for host control requests")
+        try:
+            result = subprocess.run(
+                [
+                    "flatpak-spawn",
+                    "--host",
+                    "python3",
+                    str(Path(__file__).resolve()),
+                    "request",
+                    url,
+                    str(timeout),
+                ],
+                capture_output=True,
+                check=True,
+                timeout=timeout + 2,
+            )
+        except (subprocess.SubprocessError, OSError) as error:
+            raise OSError("Host native control request failed") from error
+        return result.stdout
+
+    directory = _directory()
+    try:
+        info = os.stat("control.sock", dir_fd=directory, follow_symlinks=False)
+        if not stat.S_ISSOCK(info.st_mode) or info.st_uid != os.getuid():
+            raise PermissionError("Native control socket must be user-owned")
+    finally:
+        os.close(directory)
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+    connection = _UnixHTTPConnection(
+        str(runtime / "ear-tuner" / "control.sock"), timeout
+    )
+    token = _read_local_token()
+    try:
+        path = parsed.path or "/"
+        if parsed.query:
+            path += "?" + parsed.query
+        connection.request("GET", path, headers={"Authorization": f"Bearer {token}"})
+        response = connection.getresponse()
         if (
             response.status != 200
             or response.headers.get("X-Ear-Tuner-Auth") != "bearer"
@@ -160,6 +202,8 @@ def control_request(url: str, timeout: int, *, local: bool = False) -> bytes:
         if len(body) > 65536:
             raise ValueError("Native control response exceeded size limit")
         return body
+    finally:
+        connection.close()
 
 
 def main() -> int:
@@ -168,8 +212,13 @@ def main() -> int:
             print(ensure_control_token())
         elif sys.argv[1:] == ["read"]:
             print(_read_local_token())
-        elif len(sys.argv) == 3 and sys.argv[1] == "request":
-            sys.stdout.buffer.write(control_request(sys.argv[2], timeout=1, local=True))
+        elif len(sys.argv) in (3, 4) and sys.argv[1] == "request":
+            timeout = int(sys.argv[3]) if len(sys.argv) == 4 else 1
+            if timeout < 1:
+                raise ValueError("Request timeout must be positive")
+            sys.stdout.buffer.write(
+                control_request(sys.argv[2], timeout=timeout, local=True)
+            )
         else:
             raise ValueError("Usage: control_credentials.py {ensure|read|request URL}")
     except (OSError, ValueError, http.client.HTTPException) as error:

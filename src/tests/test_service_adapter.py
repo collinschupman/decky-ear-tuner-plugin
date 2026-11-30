@@ -84,6 +84,7 @@ class AudioRoutingScriptAdapterTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(await self.service.execute("start"))
 
         create.assert_awaited_once()
+        self.assertEqual(create.call_args.args[:2], ("bash", "/plugin/bin/service.sh"))
         self.assertEqual(
             self.logger.info.call_args_list,
             [call("service.sh: %s", "first"), call("service.sh: %s", "second")],

@@ -1,10 +1,9 @@
-import { cp, mkdir, readdir, rm } from 'node:fs/promises'
+import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const source = path.join(root, 'src', 'ear_tuner')
-const destination = path.join(root, 'ear_tuner')
 const modules = (await readdir(source)).filter((name) => name.endsWith('.py'))
 if (
   !modules.includes('__init__.py') ||
@@ -12,8 +11,74 @@ if (
 ) {
   throw new Error('Ear Tuner Python runtime sources are incomplete')
 }
-await rm(destination, { recursive: true, force: true })
-await mkdir(destination)
-for (const module of modules) {
-  await cp(path.join(source, module), path.join(destination, module))
+
+async function stage(directory, files) {
+  const destination = path.join(root, directory)
+  await mkdir(destination, { recursive: true })
+  const marker = path.join(destination, '.ear-tuner-generated')
+  let owned = []
+  try {
+    owned = JSON.parse(await readFile(marker, 'utf8'))
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+  }
+  if (!Array.isArray(owned) || owned.some((name) => typeof name !== 'string')) {
+    throw new Error(`Invalid staging marker in ${directory}`)
+  }
+  const existing = await readdir(destination)
+  for (const name of existing) {
+    if (name === '__pycache__' && directory === 'py_modules/ear_tuner') continue
+    if (name !== '.ear-tuner-generated' && !owned.includes(name)) {
+      throw new Error(
+        `Refusing to overwrite unowned staging file: ${directory}/${name}`,
+      )
+    }
+    if (name !== '.ear-tuner-generated' && !files.has(name)) {
+      throw new Error(
+        `Obsolete staged file must be removed manually: ${directory}/${name}`,
+      )
+    }
+  }
+  for (const [name, original] of files) {
+    await copyFile(path.join(root, original), path.join(destination, name))
+  }
+  await writeFile(marker, JSON.stringify([...files.keys()]) + '\n')
 }
+
+const backend = 'native/build/decky_ear_tuner_backend'
+if (
+  !(await readFile(path.join(root, backend))).includes('EarTunerUnixControlV1')
+) {
+  throw new Error(
+    'Native backend is stale; rebuild it with Unix control support before staging',
+  )
+}
+
+await stage(
+  'py_modules/ear_tuner',
+  new Map(modules.map((name) => [name, `src/ear_tuner/${name}`])),
+)
+await stage(
+  'bin',
+  new Map([
+    ['service.sh', 'service.sh'],
+    ['decky_ear_tuner_backend', backend],
+  ]),
+)
+const apiLicense = await readFile(
+  path.join(root, 'node_modules/@decky/api/LICENSE'),
+)
+const uiLicense = await readFile(
+  path.join(root, 'node_modules/@decky/ui/LICENSE'),
+)
+if (!apiLicense.equals(uiLicense)) {
+  throw new Error(
+    'Decky API and UI licenses differ; package each license separately',
+  )
+}
+await mkdir(path.join(root, 'dist/licenses'), { recursive: true })
+await copyFile(
+  path.join(root, 'docs/THIRD_PARTY_NOTICES.md'),
+  path.join(root, 'dist/THIRD_PARTY_NOTICES.md'),
+)
+await writeFile(path.join(root, 'dist/licenses/LGPL-2.1.txt'), apiLicense)

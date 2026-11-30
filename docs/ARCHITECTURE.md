@@ -103,15 +103,6 @@ The portable DSP/core targets and tests do not require PipeWire. The POSIX HTTP
 transport is separate from the core, and the Linux runtime is only enabled when
 the PipeWire development package is available.
 
-On macOS, `ear_tuner_macos` composes the same core and POSIX control transport
-with `src/native/platform/macos/`. Its private Core Audio aggregate taps audio
-destined for the current default output and sends processed audio back to that
-endpoint without changing system routing. `ear_tuner.macos_desktop` hosts the
-built browser UI and application coordinator, while `ear_tuner.macos_service`
-owns the native process. The Decky entrypoint and Linux service are not used by
-this desktop host. See [MACOS.md](MACOS.md) for setup, routing boundaries, and
-validation.
-
 ## Production boundary
 
 The Decky UI and compiled native runtime ship with the plugin. The reviewed
@@ -128,11 +119,11 @@ LICENSE
 package.json
 plugin.json
 main.py
-service.sh
-ear_tuner/
+bin/service.sh
+py_modules/ear_tuner/
 dist/index.js
 dist/assets/
-native/build/decky_ear_tuner_backend
+bin/decky_ear_tuner_backend
 ```
 
 Decky reads `package.json` to classify `dist/index.js` as an ES module. Omitting
@@ -144,18 +135,20 @@ backend target to build successfully before it can use an executable; an
 existing tracked binary is not a fallback for missing PipeWire build
 dependencies.
 
-The standard frontend/store build also stages `src/ear_tuner/` Python modules at
-root `ear_tuner/`, outside the store builder's excluded `src/` directory.
-Archive packaging uses that staged package; cached bytecode and runtime
-credentials are not staged. The root Python entrypoint supports both layouts.
-The service prefers the development executable under `native/build-current/`
-when present and otherwise uses the release executable.
+The standard frontend/store build stages `src/ear_tuner/` Python modules in
+`py_modules/ear_tuner/`, and the service and executable in `bin/`, which the
+Decky CLI includes in its archive. Archive packaging uses that staged package;
+cached bytecode and runtime credentials are not staged. The root Python
+entrypoint supports both layouts. The service prefers the development executable
+under `native/build-current/` when present and otherwise uses the packaged or
+release executable.
 
 Decky settings travel through public Decky RPC methods, not direct browser
 requests to the native service. The Python coordinator and service script
-authenticate native requests using a private per-login runtime credential; every
-native endpoint checks it before reading or mutating state. See the native guide
-for credential permissions and authenticated diagnostic commands.
+authenticate native requests over a Unix socket in a private per-login runtime
+directory; every native endpoint checks the credential before reading or
+mutating state. See the native guide for credential permissions and
+authenticated diagnostic commands.
 
 See [DEVELOPERS.md](DEVELOPERS.md) for setup and checks, and the
 [native backend guide](../native/README.md) for the control API and DSP details.

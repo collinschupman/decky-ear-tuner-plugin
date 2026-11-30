@@ -57,18 +57,20 @@ whether affected dependencies ship in the archive or are build-only; do not
 assume an earlier audit result or patch availability is still current.
 
 Inspect the archive under `release/` before submitting. It must include the
-Decky bundle, `package.json`, `main.py`, the `ear_tuner/` Python package,
-`service.sh`, the BSD-3-Clause `LICENSE`, and the native backend executable.
+Decky bundle, `package.json`, `main.py`, `py_modules/ear_tuner/`,
+`bin/service.sh`, the BSD-3-Clause `LICENSE`, and `bin/decky_ear_tuner_backend`.
 
 The standard `pnpm run build` (and `build:decky`) stages Python modules from
-`src/ear_tuner/` into root `ear_tuner/`, so the store builder can exclude `src/`
-without losing the runtime. It uses the reviewed, tracked Linux executable
-without requiring PipeWire development libraries in the store builder.
-`package:decky` additionally rebuilds and tests the native executable on a Linux
-build host, then copies the staged Python package into the archive. It also
-produces `install-beta.sh` and a SHA-256 checksum beside the archive. Never
-include runtime credentials. Test the archive installation separately from the
-linked development checkout.
+`src/ear_tuner/` into `py_modules/ear_tuner/` and stages the service script and
+native executable in `bin/`, which are included in the Decky CLI archive. It
+refuses an executable without the Unix-control protocol marker. It uses the
+reviewed, tracked Linux executable without requiring PipeWire development
+libraries in the store builder. `package:decky` additionally builds and tests
+the native target on a Linux build host, then packages the separately tracked
+executable. Validate that executable against the submitted source and test the
+archive installation separately from the linked development checkout. The script
+also produces `install-beta.sh` and a SHA-256 checksum beside the archive. Never
+include runtime credentials.
 
 ## Release archive installation
 
@@ -83,7 +85,10 @@ bash release/install-beta.sh \
 Replace the example archive path and checksum with the candidate release's
 values. The installer accepts a local archive or HTTPS URL and refuses to
 replace a development symlink. Use a separate test installation rather than
-deleting a checkout or persisted settings to bypass that protection.
+deleting a checkout or persisted settings to bypass that protection. Run the
+installer as the user who owns the Decky installation, without `sudo`. Release
+archives use neutral numeric ownership; the installer extracts files as the
+invoking user rather than restoring ownership recorded in the archive.
 
 ## Submission materials
 

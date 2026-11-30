@@ -7,7 +7,8 @@ Ear Tuner's frontend bundle includes code from the following projects:
 - `@decky/ui` 4.12.1, Copyright SteamDeckHomebrew Team, licensed under the GNU
   Lesser General Public License version 2.1.
 
-The release archive includes the applicable license text at
+The store package includes the applicable license text at
+`dist/licenses/LGPL-2.1.txt`. The release archive also includes it at
 `licenses/LGPL-2.1.txt`. Source for these libraries is available from the
 [Decky Loader API](https://github.com/SteamDeckHomebrew/loader-api) and
 [Decky Frontend Library](https://github.com/SteamDeckHomebrew/decky-frontend-lib)

@@ -27,16 +27,16 @@ class BetaInstallerTests(unittest.TestCase):
     def create_release_archive(self):
         package_root = self.root / "package"
         (package_root / "dist").mkdir(parents=True)
-        native = package_root / "native" / "build"
+        native = package_root / "bin"
         native.mkdir(parents=True)
-        application_package = package_root / "ear_tuner"
-        application_package.mkdir()
+        application_package = package_root / "py_modules" / "ear_tuner"
+        application_package.mkdir(parents=True)
         (package_root / "package.json").write_text(
             '{"type": "module"}', encoding="utf-8"
         )
         (package_root / "plugin.json").write_text("{}", encoding="utf-8")
         (package_root / "main.py").write_text("", encoding="utf-8")
-        (package_root / "service.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+        (native / "service.sh").write_text("#!/bin/sh\n", encoding="utf-8")
         (package_root / "dist" / "index.js").write_text("", encoding="utf-8")
         (application_package / "application_service.py").write_text(
             "", encoding="utf-8"
@@ -47,9 +47,21 @@ class BetaInstallerTests(unittest.TestCase):
 
         archive = self.root / "ear-tuner.tar.gz"
         with tarfile.open(archive, "w:gz") as tar:
+
+            def foreign_owner(info):
+                info.uid = 45678
+                info.gid = 45679
+                info.uname = "unknown-builder"
+                info.gname = "unknown-build-group"
+                return info
+
             for file_path in package_root.rglob("*"):
                 if file_path.is_file():
-                    tar.add(file_path, file_path.relative_to(package_root))
+                    tar.add(
+                        file_path,
+                        file_path.relative_to(package_root),
+                        filter=foreign_owner,
+                    )
         return archive
 
     def test_installs_release_and_preserves_settings(self):
@@ -92,8 +104,11 @@ class BetaInstallerTests(unittest.TestCase):
             '{"type": "module"}',
         )
         self.assertTrue((plugin_dir / "dist" / "index.js").is_file())
+        self.assertTrue((plugin_dir / "bin" / "decky_ear_tuner_backend").is_file())
+        self.assertEqual((plugin_dir / "main.py").stat().st_uid, os.getuid())
+        self.assertEqual((plugin_dir / "main.py").stat().st_gid, os.getgid())
         self.assertTrue(
-            (plugin_dir / "native" / "build" / "decky_ear_tuner_backend").is_file()
+            os.access(plugin_dir / "bin" / "decky_ear_tuner_backend", os.X_OK)
         )
         self.assertEqual(settings.read_text(encoding="utf-8"), '{"enabled": true}')
         extraction_command = next(
@@ -102,6 +117,7 @@ class BetaInstallerTests(unittest.TestCase):
             if command.startswith("-xzf ")
         )
         self.assertIn(f"-C {self.decky_home}/.ear-tuner.stage.", extraction_command)
+        self.assertIn("--no-same-owner", extraction_command)
         self.assertNotIn(str(self.decky_home / "plugins"), extraction_command)
 
 

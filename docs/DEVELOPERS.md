@@ -32,12 +32,10 @@ processes with Ctrl+C.
 **The preview uses the real backend, not a mock.** On Linux, it restores saved
 settings and may start or restart the audio service. Don't run it alongside the
 installed plugin or another Ear Tuner instance. On macOS, you can inspect the UI
-through the preview command, but that command still uses the Linux service. For
-experimental macOS audio processing with Core Audio process taps and the shared
-browser UI, use the separate [macOS desktop host](MACOS.md). The optional
-preview API is a development interface, not an authenticated user service. Run
-it only on a trusted local machine; do not expose it to a network. The installed
-Decky plugin uses Decky's RPC instead.
+through the preview command, but that command still uses the Linux service. The
+optional preview API is a development interface, not an authenticated user
+service. Run it only on a trusted local machine; do not expose it to a network.
+The installed Decky plugin uses Decky's RPC instead.
 
 ## Project map
 
@@ -48,12 +46,14 @@ Decky plugin uses Decky's RPC instead.
 | Reusable DSP                      | `src/dsp/`            |
 | Native core and platform adapters | `src/native/`         |
 
-Decky loads root `main.py`, `plugin.json`, and `service.sh`. Keep Decky RPC
-methods in `main.py` and application behavior in `src/ear_tuner/`. WirePlumber
-owns audio routing; `service.sh` manages the native backend lifecycle. See the
+Decky loads root `main.py` and `plugin.json`; the release service script is
+packaged as `bin/service.sh`. Keep Decky RPC methods in `main.py` and
+application behavior in `src/ear_tuner/`. WirePlumber owns audio routing;
+`service.sh` manages the native backend lifecycle. See the
 [architecture guide](ARCHITECTURE.md) for runtime details and the
 [native backend guide](../native/README.md) for DSP, diagnostics, and advanced
-native testing.
+native testing. See [shared code](SHARED_CODE.md) for snapshot provenance and
+how updates reach this repository.
 
 ## Tests and contributions
 

@@ -46,6 +46,8 @@ int main(int argc, char *argv[])
             throw std::runtime_error("Usage: decky_ear_tuner_backend --control-token-file PATH");
         }
         httpState.mToken = ControlToken::Read(argv[2]);
+        const std::string tokenPath = argv[2];
+        httpState.mSocketPath = tokenPath.substr(0, tokenPath.find_last_of('/')) + "/control.sock";
     } catch (const std::exception &error) {
         std::cerr << "Native control authentication: " << error.what() << "\n";
         return 1;

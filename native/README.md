@@ -44,8 +44,8 @@ ctest --test-dir native/build-current --output-on-failure
 Audio callbacks must not allocate or free heap memory, lock mutexes, or perform
 blocking I/O. The optional
 [RealtimeSanitizer](https://clang.llvm.org/docs/RealtimeSanitizer.html) build
-checks the DSP entrypoint and platform audio callbacks (PipeWire on Linux and
-Core Audio on macOS), including calls made underneath them.
+checks the DSP entrypoint and PipeWire audio callbacks, including calls made
+underneath them.
 
 Use a Clang toolchain with `-fsanitize=realtime` support and the matching
 compiler-rt runtime. Linux CI uses Clang 21. Configuration fails if the
@@ -156,13 +156,15 @@ bash service.sh stop
 All native endpoints require a per-login bearer credential. `service.sh`
 provisions it in
 `${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/ear-tuner/control.token` with mode
-`0600` inside a user-owned `0700` directory. Missing or insecure credentials
-fail closed; authenticated responses identify the protocol so an old,
-unauthenticated executable cannot pass readiness checks. Credentials stay out of
-URLs, process arguments, browser storage, logs, and release archives. This
-protects against websites and other users, not malicious code already running as
-the same user. Requests with an `Origin` header are rejected and no cross-origin
-access is enabled.
+`0600` inside a user-owned `0700` directory. HTTP requests travel over
+`control.sock` in that directory, not TCP port 19285. The helper retains the
+loopback URL syntax below to select the request path; it does not connect to
+that TCP address. Missing or insecure credentials fail closed; authenticated
+responses identify the protocol so an old, unauthenticated executable cannot
+pass readiness checks. Credentials stay out of URLs, process arguments, browser
+storage, logs, and release archives. This protects against websites and other
+users, not malicious code already running as the same user. Requests with an
+`Origin` header are rejected and no cross-origin access is enabled.
 
 Use the shared helper rather than putting the credential in a curl argument.
 From a checkout, the control endpoint is:
@@ -180,7 +182,8 @@ python3 src/ear_tuner/control_credentials.py request \
 bash service.sh status
 ```
 
-In a packaged installation, use `ear_tuner/control_credentials.py` instead.
+In a packaged installation, use `py_modules/ear_tuner/control_credentials.py`
+and `bin/service.sh` instead.
 
 The JSON reports ingress and output callback counts, lifetime maximum callback
 times in nanoseconds, callback deadline misses, and ring-buffer underruns and
