@@ -2,7 +2,6 @@
 
 #include "ear_tuner/focus_types.h"
 #include "http/http_parse.h"
-#include "platform/posix/http/control_token.h"
 
 #include <cerrno>
 #include <cstring>
@@ -20,6 +19,11 @@ using Clock = std::chrono::steady_clock;
 constexpr auto kClientTimeout = std::chrono::milliseconds(500);
 constexpr int kStopPollMilliseconds = 50;
 constexpr size_t kMaximumRequestBytes = 4096;
+
+bool ValidControlToken(const std::string &token)
+{
+    return token.size() == 64 && token.find_first_not_of("0123456789abcdef") == std::string::npos;
+}
 
 bool Authenticated(const std::string &request, const std::string &token)
 {
@@ -194,7 +198,7 @@ void RunHttpServer(EarTunerControlState &controlState, PosixHttpServerState &ser
     if (serverState.mStopRequested.load(std::memory_order_relaxed)) {
         return;
     }
-    if (serverState.mRequireAuthentication && !ControlToken::Valid(serverState.mToken)) {
+    if (serverState.mRequireAuthentication && !ValidControlToken(serverState.mToken)) {
         std::cerr << "native http requires valid control credentials\n";
         return;
     }
