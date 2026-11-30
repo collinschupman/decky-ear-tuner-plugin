@@ -8,6 +8,7 @@
 #include <iostream>
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <limits>
 #include <string>
@@ -19,6 +20,69 @@ constexpr auto kClientTimeout = std::chrono::milliseconds(500);
 constexpr int kStopPollMilliseconds = 50;
 constexpr size_t kMaximumRequestBytes = 4096;
 
+bool ValidControlToken(const std::string &token)
+{
+    return token.size() == 64 && token.find_first_not_of("0123456789abcdef") == std::string::npos;
+}
+
+bool Authenticated(const std::string &request, const std::string &token)
+{
+    size_t position = request.find("\r\n");
+    bool authorized = false;
+    while (position != std::string::npos) {
+        position += 2;
+        const auto end = request.find("\r\n", position);
+        if (end == position) {
+            return authorized;
+        }
+        const auto separator = request.find(':', position);
+        if (end == std::string::npos || separator == std::string::npos || separator >= end) {
+            return false;
+        }
+        std::string name = request.substr(position, separator - position);
+        if (name.empty() ||
+            name.find_first_not_of(
+                "!#$%&'*+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz") !=
+                std::string::npos) {
+            return false;
+        }
+        for (auto &ch : name) {
+            ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        }
+        if (name == "origin") {
+            return false;
+        }
+        if (name == "authorization") {
+            if (authorized) {
+                return false;
+            }
+            const auto first = request.find_first_not_of(" \t", separator + 1);
+            const auto last = request.find_last_not_of(" \t", end - 1);
+            if (first == std::string::npos || last == std::string::npos || first > last ||
+                last - first + 1 != 7 + token.size()) {
+                return false;
+            }
+            std::string scheme = request.substr(first, 7);
+            for (auto &ch : scheme) {
+                ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+            }
+            if (scheme != "bearer ") {
+                return false;
+            }
+            unsigned char difference = 0;
+            for (size_t i = 0; i < token.size(); ++i) {
+                difference |= static_cast<unsigned char>(request[first + 7 + i] ^ token[i]);
+            }
+            if (difference != 0) {
+                return false;
+            }
+            authorized = true;
+        }
+        position = end;
+    }
+    return false;
+}
+
 bool IsDiagnosticsRequest(const std::string &request)
 {
     constexpr char prefix[] = "GET /api/v1/diagnostics HTTP/";
@@ -29,7 +93,7 @@ std::string DiagnosticsResponse(const std::string &body)
 {
     return "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " +
            std::to_string(body.size()) +
-           "\r\nX-Ear-Tuner-API-Version: 1\r\nAccess-Control-Allow-Origin: *\r\n\r\n" + body;
+           "\r\nX-Ear-Tuner-API-Version: 1\r\nX-Ear-Tuner-Auth: bearer\r\n\r\n" + body;
 }
 
 bool MakeNonblocking(HttpSocket::Handle fd)
@@ -134,6 +198,10 @@ void RunHttpServer(EarTunerControlState &controlState, PosixHttpServerState &ser
     if (serverState.mStopRequested.load(std::memory_order_relaxed)) {
         return;
     }
+    if (serverState.mRequireAuthentication && !ValidControlToken(serverState.mToken)) {
+        std::cerr << "native http requires valid control credentials\n";
+        return;
+    }
     HttpSocket::Runtime runtime;
     if (runtime.Error() != 0) {
         std::cerr << "native http initialization failed: " << runtime.Error() << "\n";
@@ -176,11 +244,14 @@ void RunHttpServer(EarTunerControlState &controlState, PosixHttpServerState &ser
     constexpr char kOkResponse[] =
         "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n"
         "X-Ear-Tuner-API-Version: 1\r\n"
-        "Access-Control-Allow-Origin: *\r\n\r\nOK";
+        "X-Ear-Tuner-Auth: bearer\r\n\r\nOK";
     constexpr char kBadResponse[] =
         "HTTP/1.1 400 Bad Request\r\nContent-Length: 11\r\n"
         "X-Ear-Tuner-API-Version: 1\r\n"
-        "Access-Control-Allow-Origin: *\r\n\r\nBad Request";
+        "\r\nBad Request";
+    constexpr char kUnauthorizedResponse[] =
+        "HTTP/1.1 401 Unauthorized\r\nContent-Length: 12\r\n"
+        "WWW-Authenticate: Bearer realm=\"ear-tuner\"\r\n\r\nUnauthorized";
 
     while (!serverState.mStopRequested.load(std::memory_order_relaxed)) {
         HttpSocket::PollDescriptor listener{serverFd, POLLIN, 0};
@@ -218,6 +289,12 @@ void RunHttpServer(EarTunerControlState &controlState, PosixHttpServerState &ser
         bool valid = false;
         std::string dynamicResponse;
         if (ReadRequest(clientFd, serverState, deadline, request)) {
+            if (serverState.mRequireAuthentication && !Authenticated(request, serverState.mToken)) {
+                SendResponse(clientFd, kUnauthorizedResponse, sizeof(kUnauthorizedResponse) - 1,
+                             serverState, deadline);
+                HttpSocket::Close(clientFd);
+                continue;
+            }
             std::string query;
             if (IsDiagnosticsRequest(request) && serverState.mDiagnostics) {
                 dynamicResponse = DiagnosticsResponse(serverState.mDiagnostics());

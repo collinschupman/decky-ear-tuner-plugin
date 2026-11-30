@@ -12,6 +12,8 @@ struct PosixHttpServerState {
     std::atomic<HttpSocket::Handle> mServerFd{HttpSocket::kInvalid};
     std::atomic<bool> mStopRequested{false};
     uint16_t mPort = 19285;
+    bool mRequireAuthentication = false;
+    std::string mToken;
     std::function<std::string()> mDiagnostics;
 };
 
