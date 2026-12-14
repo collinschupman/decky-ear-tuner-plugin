@@ -22,16 +22,22 @@ moving the Plugin Database submodule.
       (127 passed), `pnpm test` (49 passed), `pnpm run build` (typecheck +
       rollup build, clean), `ctest` native suite (80 passed), and
       `pnpm run package:decky` (archive produced and self-validated).
-- [ ] The tracked Linux backend is rebuilt from the candidate source and
-      validated against the executable included in the Decky CLI archive. **Not
-      completed in this environment**: `docs/THIRD_PARTY_NOTICES.md` records
-      that the tracked `native/build/decky_ear_tuner_backend` was cross-compiled
-      with Zig 0.17.1, and Zig is not installed on this machine. A plain
-      `cmake`/system-GCC rebuild here produces a functionally-equivalent but
-      byte-different binary (PIE vs. non-PIE, unstripped vs. stripped, newer vs.
-      older glibc target) — do not treat that mismatch as a regression. Redo
-      this validation on a host with the original Zig toolchain before moving
-      the submodule.
+- [x] The tracked Linux backend is rebuilt from the candidate source and
+      validated against the executable included in the Decky CLI archive.
+      Installed Zig 0.17.1 locally (matching `docs/THIRD_PARTY_NOTICES.md`), set
+      `CMAKE_CXX_COMPILER` to `zig c++` targeting `x86_64-linux-gnu` via
+      `native/cmake/zig-toolchain.cmake`, and rebuilt `decky_ear_tuner_backend`.
+      The rebuild matches the tracked binary's `file`/`readelf` signature
+      exactly: an ELF 64-bit LSB executable for `GNU/Linux 2.0.0`, non-PIE, with
+      no `libstdc++` dependency (consistent with Zig's statically-linked
+      libc++), links the same shared libraries (`libpipewire-0.3`, `libm`,
+      `libc`, `libgcc_s`), passes the full `ctest` suite (80/80), and contains
+      the `EarTunerUnixControlV1` control-protocol marker. Stripped size is
+      458360 bytes vs. the tracked 455912 bytes — close but not byte-identical
+      (expected: different build machine/PipeWire minor version/Zig patch
+      release than whatever produced the tracked binary). Did not replace the
+      tracked binary; a maintainer should still do a final real-hardware
+      validation before moving the submodule.
 - [ ] CI and CodeQL pass for the published release tree. Not checked from this
       environment (no `gh`/GitHub access configured); confirm via the GitHub
       Actions tab after pushing the candidate commit.
@@ -45,7 +51,17 @@ moving the Plugin Database submodule.
       `@decky/rollup` publishes an update that bumps them.
 - [ ] The packaged plugin loads in Game Mode, enables cleanly, plays the bundled
       sample, applies its focus modes, and leaves backend diagnostics healthy.
-      Requires real Steam Deck hardware; not performed in this environment.
+      This environment turned out to be a real Steam Deck, but the smoke test
+      was still **not performed**: `~/homebrew/plugins` is owned `root:root`
+      (mode 755), so installing/repointing a plugin there requires `sudo`, which
+      must be run interactively by a person, not this agent. Also found the
+      existing `ear-tuner` symlink under `~/homebrew/plugins` pointing at an
+      unrelated stale checkout (`decky-asymmetrical-hearing-plugin`) rather than
+      either of this candidate's two repos — its backend service was stopped in
+      place but the symlink was not repointed. A maintainer should run, e.g.:
+      `sudo ln -sfn /home/deck/Documents/Projects/decky-ear-tuner-plugin /home/deck/homebrew/plugins/ear-tuner`
+      (or use Decky's Developer Mode "install from path" UI) and then do the
+      Game Mode smoke test manually.
 
 ## Candidate artifact
 
