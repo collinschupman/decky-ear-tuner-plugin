@@ -72,6 +72,36 @@ against the submitted source, and test the archive installation separately from
 the linked development checkout. The script also produces `install-beta.sh` and
 a SHA-256 checksum beside the archive. Never include runtime credentials.
 
+## Rebuild the tracked Linux backend
+
+Use an x86-64 Linux development host with CMake, a C++17 compiler, pkg-config,
+PipeWire development headers, and binary inspection tools. Do not disable
+SteamOS read-only protection to install build dependencies. Build from the
+candidate source commit and run the complete native suite:
+
+```bash
+cmake -S native -B native/build-current/release -DCMAKE_BUILD_TYPE=Release
+cmake --build native/build-current/release --parallel
+ctest --test-dir native/build-current/release --output-on-failure
+file native/build-current/release/decky_ear_tuner_backend
+ldd native/build-current/release/decky_ear_tuner_backend
+readelf -h -l -d -V native/build-current/release/decky_ear_tuner_backend
+sha256sum native/build-current/release/decky_ear_tuner_backend
+```
+
+Record the source commit, compiler and system versions, build options,
+dependencies, and checksum. Compare the ELF architecture, required glibc and C++
+runtime versions, linked libraries, and security properties with the intended
+SteamOS target. A different toolchain can change dependencies and license
+obligations; update the third-party notices when needed.
+
+Only replace the tracked `native/build/decky_ear_tuner_backend` after reviewing
+the build and its compatibility. Rebuild the Decky CLI archive and confirm its
+`bin/decky_ear_tuner_backend` matches the reviewed tracked executable. The
+separate release archive uses the executable built during packaging, so validate
+that archive independently. Test the final candidate on a Steam Deck before
+moving the store pull request's submodule.
+
 ## Release archive installation
 
 With Decky Loader already installed, run from native Konsole:

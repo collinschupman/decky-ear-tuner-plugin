@@ -4,39 +4,40 @@ Use this checklist for the commit submitted to the Decky Plugin Database. Decky
 testing occurs during pull request review; it is not a prerequisite for opening
 the pull request.
 
-This checklist tracks the `0.1.0-beta.2` candidate containing the submission
-feedback fixes. Complete each validation against the final candidate commit
-before moving the Plugin Database submodule.
+This checklist tracks the next candidate containing the submission feedback and
+native control fixes. The existing store pull request still points to an older
+commit. Complete each validation against the final candidate commit before
+moving the Plugin Database submodule.
 
 ## Candidate validation
 
-- [x] Version, metadata, user-facing text, license, notices, and preview image
+- [ ] Version, metadata, user-facing text, license, notices, and preview image
       are ready.
 - [x] Repository and `plugin.json` preview URL are publicly accessible.
-- [x] Formatting, Python tests, frontend tests, type checking, build, native
+- [ ] Formatting, Python tests, frontend tests, type checking, build, native
       tests, packaging, and archive inspection pass.
+- [ ] The tracked Linux backend is rebuilt from the candidate source and
+      validated against the executable included in the Decky CLI archive.
 - [ ] CI and CodeQL pass for the published release tree.
-- [x] Production dependency audit reports no known vulnerabilities; remaining
-      audit findings are confined to build-only dependencies.
+- [ ] Production and development dependencies are audited for this candidate.
 - [ ] The packaged plugin loads in Game Mode, enables cleanly, plays the bundled
       sample, applies its focus modes, and leaves backend diagnostics healthy.
 
 ## Candidate artifact
 
 - Version: `0.1.0-beta.2`
-- Archive: `release/ear-tuner-0.1.0-beta.2.tar.gz`
-- SHA-256: `6a8aa0ad9e1750def7327f6abb51c2555c159c412cea7851c8fe64c1311ec599`
-- Native dependencies: `libpipewire-0.3`, `libm`, `libc`, and the system ELF
-  loader. The tracked executable includes the LLVM C++ runtime; see
-  `THIRD_PARTY_NOTICES.md`.
+- Archive and SHA-256: not yet generated for this candidate.
+- Native dependencies and license notices: verify against the rebuilt executable
+  and update `THIRD_PARTY_NOTICES.md` if needed.
 - Known cosmetic limitation: an `ear-tuner` entry may appear in the SteamOS
   audio output selector while the plugin is running.
 
 ## Plugin Database submission
 
-- [x] Fork the Decky Plugin Database and add this repository under `plugins/` as
-      a submodule pinned to the candidate commit.
+- [x] Fork the Decky Plugin Database and add this repository as a plugin
+      submodule.
 - [x] Open a **Plugin addition** pull request.
+- [ ] Update the submodule to the tested candidate when authorized.
 - [x] Declare custom backend other than Python: **Yes**.
 - [x] Declare third-party FOSS with dynamically linked dependencies: **Yes**.
 - [x] Declare custom binary with all dependencies statically linked: **No**.

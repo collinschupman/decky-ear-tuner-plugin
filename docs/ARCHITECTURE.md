@@ -137,11 +137,12 @@ dependencies.
 
 The standard frontend/store build stages `src/ear_tuner/` Python modules in
 `py_modules/ear_tuner/`, and the service and executable in `bin/`, which the
-Decky CLI includes in its archive. Archive packaging uses that staged package;
-cached bytecode and runtime credentials are not staged. The root Python
-entrypoint supports both layouts. The service prefers the development executable
-under `native/build-current/` when present and otherwise uses the packaged or
-release executable.
+Decky CLI includes in its archive. The separate release-archive script packages
+its freshly built backend instead of the tracked executable. Cached bytecode and
+runtime credentials are not staged. The root Python entrypoint supports both
+layouts. The service prefers the development executable under
+`native/build-current/` when present and otherwise uses the packaged or release
+executable.
 
 Decky settings travel through public Decky RPC methods, not direct browser
 requests to the native service. The Python coordinator and service script
