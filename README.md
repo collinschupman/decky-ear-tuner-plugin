@@ -4,6 +4,10 @@ Ear Tuner is a Decky Loader plugin designed to make sounds easier to hear in
 games, voice chat, and media. Choose an audio focus and adjustment strength,
 using the same settings for both ears or tuning each ear separately.
 
+The
+[cross-platform Ear Tuner repository](https://github.com/collinschupman/ear-tuner)
+contains the shared source and experimental desktop hosts.
+
 **Ear Tuner is intended for use only with stereo headphones.**
 
 Ear Tuner does not use an audiogram or calibrated sound levels. Its profiles are

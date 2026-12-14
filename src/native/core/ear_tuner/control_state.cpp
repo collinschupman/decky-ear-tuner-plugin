@@ -21,8 +21,10 @@ bool UpdateTuningBand(const std::string &query, const std::string &name,
         if (!ParseParam(query, "tune_" + name + "_" + std::to_string(band), value)) {
             continue;
         }
-        destination[band].store(std::clamp(static_cast<float>(value), kMinEqGainDb, kMaxEqGainDb),
-                                std::memory_order_relaxed);
+        destination[band].store(
+            static_cast<float>(std::clamp(value, static_cast<double>(kMinEqGainDb),
+                                          static_cast<double>(kMaxEqGainDb))),
+            std::memory_order_relaxed);
         updated = true;
     }
     return updated;
@@ -60,15 +62,16 @@ bool UpdateDspTuning(EarTunerControlState &state, const std::string &query)
     double value = 0.0;
     if (ParseParam(query, "tune_quiet_gain", value)) {
         state.mQuietMaxGainDb.store(
-            std::clamp(static_cast<float>(value), kMinQuietGainDb, kMaxQuietGainDb),
+            static_cast<float>(std::clamp(value, static_cast<double>(kMinQuietGainDb),
+                                          static_cast<double>(kMaxQuietGainDb))),
             std::memory_order_relaxed);
         updated = true;
     }
     if (ParseParam(query, "tune_compression_threshold", value) ||
         ParseParam(query, "tune_quiet_threshold", value)) {
         state.mCompressionThreshold.store(
-            std::clamp(static_cast<float>(value), kMinCompressionThreshold,
-                       kMaxCompressionThreshold),
+            static_cast<float>(std::clamp(value, static_cast<double>(kMinCompressionThreshold),
+                                          static_cast<double>(kMaxCompressionThreshold))),
             std::memory_order_relaxed);
         updated = true;
     }

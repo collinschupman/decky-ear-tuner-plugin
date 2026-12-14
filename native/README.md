@@ -209,7 +209,8 @@ performance guarantee across games, devices, or PipeWire quantum settings.
 
 The control contract is versioned independently from the plugin release. New
 callers use `/api/v1/control`; the original root endpoint remains as a temporary
-compatibility alias. Unknown API versions are rejected.
+compatibility alias. Unknown API versions and malformed or non-finite numeric
+parameters are rejected without applying the request.
 
 The control server accepts fragmented headers within a 4 KiB request limit. Each
 accepted connection has a 500 ms total read/write deadline so an idle client

@@ -381,7 +381,7 @@ void RunHttpServer(EarTunerControlState &controlState, PosixHttpServerState &ser
             if (IsDiagnosticsRequest(request) && serverState.mDiagnostics) {
                 dynamicResponse = DiagnosticsResponse(serverState.mDiagnostics());
                 valid = true;
-            } else if (ParseControlQuery(request, query)) {
+            } else if (ParseControlQuery(request, query) && ValidControlParameters(query)) {
                 double leftDb = 0.0;
                 double rightDb = 0.0;
                 double focusEnabled = 0.0;
@@ -417,7 +417,7 @@ void RunHttpServer(EarTunerControlState &controlState, PosixHttpServerState &ser
                 }
                 if (hasOutputGain) {
                     controlState.mOutputGain.store(
-                        std::clamp(static_cast<float>(outputGain), 0.0f, 1.5f),
+                        static_cast<float>(std::clamp(outputGain, 0.0, 1.5)),
                         std::memory_order_relaxed);
                 }
                 if (hasFocus) {

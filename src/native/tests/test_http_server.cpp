@@ -189,6 +189,28 @@ TEST_CASE("POSIX HTTP server rejects unsupported control paths")
     REQUIRE(response.find("HTTP/1.1 400 Bad Request") != std::string::npos);
 }
 
+TEST_CASE("POSIX HTTP server rejects invalid parameters without changing controls")
+{
+    HttpServerHarness server;
+    server.Start();
+    REQUIRE(server.WaitUntilReady());
+
+    for (const auto *query : {"focus_enabled=1&output_gain=nan", "focus_enabled=1&tune_voice_1=inf",
+                              "focus_enabled=1&output_gain=1junk"}) {
+        const auto response = server.Request(std::string("/api/v1/control?") + query);
+        REQUIRE(response.find("400 Bad Request") != std::string::npos);
+        REQUIRE_FALSE(server.mControl.mFocusEnabled.load());
+        REQUIRE(server.mControl.mOutputGain.load() == 1.0f);
+        REQUIRE(SnapshotDspTuning(server.mControl).mVoiceGainsDb[1] == 1.5f);
+    }
+    REQUIRE(server.Request("/api/v1/control?unrelated_output_gain=1").find("400 Bad Request") !=
+            std::string::npos);
+    REQUIRE(server.Request("/api/v1/control?output_gain=1e300&tune_voice_1=1e300").find("200 OK") !=
+            std::string::npos);
+    REQUIRE(server.mControl.mOutputGain.load() == 1.5f);
+    REQUIRE(SnapshotDspTuning(server.mControl).mVoiceGainsDb[1] == 12.0f);
+}
+
 TEST_CASE("POSIX HTTP server rejects obsolete output route controls")
 {
     HttpServerHarness server;

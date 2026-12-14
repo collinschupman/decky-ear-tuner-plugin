@@ -443,6 +443,24 @@ TEST_CASE("ParseParam - empty query string returns false")
     REQUIRE_FALSE(ParseParam("", "left", v));
 }
 
+TEST_CASE("Control parameters require exact names and finite complete values")
+{
+    double value = 42.0;
+    REQUIRE_FALSE(ParseParam("unrelated_left=3", "left", value));
+    REQUIRE_FALSE(ParseParam("left=nan", "left", value));
+    REQUIRE_FALSE(ParseParam("left=3junk", "left", value));
+    REQUIRE(value == 42.0);
+    REQUIRE(ParseParam("unrelated_left=3&left=-2.5", "left", value));
+    REQUIRE(value == Approx(-2.5));
+
+    REQUIRE(ValidControlParameters("left=-2.5&right=1e300"));
+    REQUIRE_FALSE(ValidControlParameters("focus_enabled=1&output_gain=nan"));
+    REQUIRE_FALSE(ValidControlParameters("output_gain=inf"));
+    REQUIRE_FALSE(ValidControlParameters("output_gain=1e999"));
+    REQUIRE_FALSE(ValidControlParameters("output_gain=1junk"));
+    REQUIRE_FALSE(ValidControlParameters("output_gain=1&"));
+}
+
 TEST_CASE("ParseFocus reads both values for the requested channel")
 {
     double mode = -1.0;

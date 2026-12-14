@@ -24,7 +24,7 @@ command -v tar > /dev/null 2>&1 || {
 cd "${SCRIPT_DIR}"
 VERSION="$(node -p "require('./package.json').version")"
 VALIDATION_BUILD_DIR="${SCRIPT_DIR}/native/build-current/package"
-BACKEND_BIN="${SCRIPT_DIR}/native/build/decky_ear_tuner_backend"
+BACKEND_BIN="${VALIDATION_BUILD_DIR}/decky_ear_tuner_backend"
 DECKY_API_DIR="$(dirname "$(node -p "require.resolve('@decky/api/package.json')")")"
 DECKY_UI_DIR="$(dirname "$(node -p "require.resolve('@decky/ui/package.json')")")"
 STAGE_DIR="$(mktemp -d)"
@@ -51,7 +51,7 @@ pnpm run build:decky
     exit 1
 }
 [[ -x "${BACKEND_BIN}" ]] || {
-    echo "ERROR: Reviewed native backend was not found at ${BACKEND_BIN}." >&2
+    echo "ERROR: Built native backend was not found at ${BACKEND_BIN}." >&2
     exit 1
 }
 

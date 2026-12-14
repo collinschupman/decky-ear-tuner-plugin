@@ -1,13 +1,14 @@
 # Shared code and Decky updates
 
-The cross-platform `ear-tuner` repository is the source of truth for shared
-audio processing, Linux runtime, and application behavior. This repository owns
-the Decky integration and releases. It includes a reviewed source snapshot so
-the Decky store builder does not need another repository or a network fetch.
+The
+[cross-platform `ear-tuner` repository](https://github.com/collinschupman/ear-tuner)
+is the source of truth for shared audio processing, Linux runtime, and
+application behavior. This repository owns the Decky integration and releases.
+It includes a reviewed source snapshot so the Decky store builder does not need
+another repository or a network fetch.
 
 The initial shared snapshot comes from `ear-tuner` commit
-`7be6237adfb75d14b029ba6d3a0232d0be27b273`. That repository is currently local;
-publish it before relying on this commit outside this machine.
+[`7be6237adfb75d14b029ba6d3a0232d0be27b273`](https://github.com/collinschupman/ear-tuner/commit/7be6237adfb75d14b029ba6d3a0232d0be27b273).
 
 ## Updating the snapshot
 

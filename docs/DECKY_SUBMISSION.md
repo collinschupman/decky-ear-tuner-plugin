@@ -66,11 +66,11 @@ native executable in `bin/`, which are included in the Decky CLI archive. It
 refuses an executable without the Unix-control protocol marker. It uses the
 reviewed, tracked Linux executable without requiring PipeWire development
 libraries in the store builder. `package:decky` additionally builds and tests
-the native target on a Linux build host, then packages the separately tracked
-executable. Validate that executable against the submitted source and test the
-archive installation separately from the linked development checkout. The script
-also produces `install-beta.sh` and a SHA-256 checksum beside the archive. Never
-include runtime credentials.
+the native target on a Linux build host, then packages that freshly built
+executable. Separately validate the tracked executable used by the store build
+against the submitted source, and test the archive installation separately from
+the linked development checkout. The script also produces `install-beta.sh` and
+a SHA-256 checksum beside the archive. Never include runtime credentials.
 
 ## Release archive installation
 

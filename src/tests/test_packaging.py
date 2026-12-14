@@ -41,8 +41,15 @@ class PackagingTests(unittest.TestCase):
             (root / "py_modules" / "ear_tuner" / "application_service.py").touch()
             backend = root / "native" / "build" / "decky_ear_tuner_backend"
             backend.parent.mkdir(parents=True)
-            backend.write_text("test backend")
+            backend.write_text("stale backend")
             backend.chmod(0o755)
+            built_backend = (
+                root
+                / "native"
+                / "build-current"
+                / "package"
+                / "decky_ear_tuner_backend"
+            )
             license_dir = root / "decky"
             license_dir.mkdir()
             (license_dir / "LICENSE").write_text("test license")
@@ -57,7 +64,12 @@ class PackagingTests(unittest.TestCase):
                     "esac\n"
                 ),
                 "pnpm": "#!/bin/sh\nexit 0\n",
-                "cmake": "#!/bin/sh\nexit 0\n",
+                "cmake": (
+                    "#!/bin/sh\n"
+                    f'mkdir -p "{built_backend.parent}"\n'
+                    f'printf "built backend" > "{built_backend}"\n'
+                    f'chmod +x "{built_backend}"\n'
+                ),
                 "ctest": "#!/bin/sh\nexit 0\n",
             }
             for name, content in commands.items():
@@ -79,6 +91,10 @@ class PackagingTests(unittest.TestCase):
                     self.assertIn(member.gname, ("", "root"))
                 for name in ("./bin/service.sh", "./bin/decky_ear_tuner_backend"):
                     self.assertTrue(archive.getmember(name).mode & 0o111)
+                self.assertEqual(
+                    archive.extractfile("./bin/decky_ear_tuner_backend").read(),
+                    b"built backend",
+                )
 
     @unittest.skipUnless(shutil.which("node"), "Node.js is required for build staging")
     def test_staged_runtime_imports_without_source_and_excludes_development_files(self):
