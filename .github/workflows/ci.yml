@@ -70,6 +70,27 @@ jobs:
           sudo apt-get update && sudo apt-get install -y libpipewire-0.3-dev
           pkg-config
 
+      - name: Install compatible PipeWire SDK
+        run: |
+          sdk="${RUNNER_TEMP}/pipewire-sdk"
+          downloads="${RUNNER_TEMP}/pipewire-packages"
+          mkdir -p "${sdk}" "${downloads}"
+          cd "${downloads}"
+          base="https://deb.debian.org/debian/pool/main/p/pipewire"
+          for package in libpipewire-0.3-0 libpipewire-0.3-dev libspa-0.2-dev; do
+            curl --fail --location --show-error --remote-name \
+              "${base}/${package}_0.3.65-3+deb12u1_amd64.deb"
+          done
+          sha256sum --check <<'CHECKSUMS'
+          0e7efe124beb112cde106b14c5c7b95ef890444b9604503e142f9f1bf8d4112d  libpipewire-0.3-0_0.3.65-3+deb12u1_amd64.deb
+          5dd9a75ea9d09791b38672b338a57a1b216727c94dcbb78b15a12ab411e99ff5  libpipewire-0.3-dev_0.3.65-3+deb12u1_amd64.deb
+          22350821fe3abe1748240b5f45b5797cbcff6a6a9e4ff0dc4d3ac4d866c34894  libspa-0.2-dev_0.3.65-3+deb12u1_amd64.deb
+          CHECKSUMS
+          for package in ./*.deb; do dpkg-deb --extract "${package}" "${sdk}"; done
+          echo "PKG_CONFIG_SYSROOT_DIR=${sdk}" >> "${GITHUB_ENV}"
+          echo "PKG_CONFIG_LIBDIR=${sdk}/usr/lib/x86_64-linux-gnu/pkgconfig" >> "${GITHUB_ENV}"
+          echo "LD_LIBRARY_PATH=${sdk}/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH}" >> "${GITHUB_ENV}"
+
       - name: Install project dependencies
         run: |
           pnpm install --frozen-lockfile
