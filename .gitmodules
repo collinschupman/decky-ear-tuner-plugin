@@ -1,0 +1,3 @@
+[submodule "shared/ear-tuner"]
+	path = shared/ear-tuner
+	url = https://github.com/collinschupman/ear-tuner.git

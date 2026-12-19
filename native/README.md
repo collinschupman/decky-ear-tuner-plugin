@@ -5,8 +5,9 @@ covers the DSP, PipeWire runtime, diagnostics, and advanced testing. For general
 project setup, start with the [developer guide](../docs/DEVELOPERS.md).
 
 Run the commands below from the repository root. Native implementation and tests
-live in `src/native/`, reusable DSP lives in `src/dsp/`, and
-`native/CMakeLists.txt` remains the build entrypoint.
+live in `shared/ear-tuner/src/native/`, reusable DSP lives in
+`shared/ear-tuner/src/dsp/`, and `native/CMakeLists.txt` remains the build
+entrypoint.
 
 The production Linux backend is a paired PipeWire `pw_stream` smart filter with
 planar left/right audio. PipeWire invokes its DSP callbacks in the graph's
@@ -70,7 +71,7 @@ To check the actual callbacks, run the instrumented backend on a Linux host with
 a live PipeWire session:
 
 ```bash
-token_file="$(python3 src/ear_tuner/control_credentials.py ensure)" &&
+token_file="$(python3 shared/ear-tuner/src/ear_tuner/control_credentials.py ensure)" &&
   target_node="$(pactl get-default-sink)" &&
   EAR_TUNER_TARGET_NODE="$target_node" \
     ./native/build-current/rtsan/decky_ear_tuner_backend \
@@ -170,14 +171,14 @@ Use the shared helper rather than putting the credential in a curl argument.
 From a checkout, the control endpoint is:
 
 ```bash
-python3 src/ear_tuner/control_credentials.py request \
+python3 shared/ear-tuner/src/ear_tuner/control_credentials.py request \
   "http://127.0.0.1:19285/api/v1/control?left=-3&right=1"
 ```
 
 Runtime audio diagnostics are available without changing controls:
 
 ```bash
-python3 src/ear_tuner/control_credentials.py request \
+python3 shared/ear-tuner/src/ear_tuner/control_credentials.py request \
   "http://127.0.0.1:19285/api/v1/diagnostics"
 bash service.sh status
 ```

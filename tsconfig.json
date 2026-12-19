@@ -12,5 +12,5 @@
     "forceConsistentCasingInFileNames": true,
     "noEmit": true
   },
-  "include": ["src/frontend"]
+  "include": ["src/frontend", "shared/ear-tuner/src/frontend"]
 }

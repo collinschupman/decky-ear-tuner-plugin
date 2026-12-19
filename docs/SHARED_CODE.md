@@ -2,30 +2,32 @@
 
 The
 [cross-platform `ear-tuner` repository](https://github.com/collinschupman/ear-tuner)
-is the source of truth for shared audio processing, Linux runtime, and
-application behavior. This repository owns the Decky integration and releases.
-It includes a reviewed source snapshot so the Decky store builder does not need
-another repository or a network fetch.
+owns the shared DSP, native runtime, Python application code, and reusable UI.
+This repository owns the Decky entrypoints, integration, and packaging.
 
-The initial shared snapshot comes from `ear-tuner` commit
-[`7be6237adfb75d14b029ba6d3a0232d0be27b273`](https://github.com/collinschupman/ear-tuner/commit/7be6237adfb75d14b029ba6d3a0232d0be27b273).
+The `shared/ear-tuner` Git submodule pins the shared source to a specific
+commit. It is not a second independently maintained copy. After cloning, run:
 
-## Updating the snapshot
+```bash
+git submodule update --init --recursive
+```
 
-1. Select and test a specific `ear-tuner` commit. Compare it with the previous
-   recorded commit and choose the changes relevant to Decky; desktop-only
-   changes must not be copied.
-2. Review updates to `src/dsp/`, `src/native/core/`, the Linux and POSIX
-   adapters under `src/native/platform/`, and their tests. Review shared
-   application modules and UI changes separately because those also contain
-   Decky-specific integration.
-3. Apply the selected changes, preserve Decky's build and packaging, and update
-   the recorded source commit. Bring Decky fixes to `ear-tuner` first so later
-   syncs do not overwrite them. Resolve conflicts explicitly rather than
-   replacing whole directories.
-4. Run both repositories' relevant tests, build and inspect the actual Decky CLI
-   artifact, and test the candidate on SteamOS. Only then consider updating the
-   existing store PR's pinned commit.
+The Decky Plugin Database's build workflow initializes submodules recursively.
+The plugin build bundles the required Python modules and native executable; end
+users do not need a separate Ear Tuner installation or source checkout.
 
-This is a manual review process, not automatic synchronization. Build and
-release the two products independently.
+## Updating the pinned source
+
+1. Make and test shared changes in `ear-tuner`, and publish the intended commit.
+2. In `shared/ear-tuner`, check out that specific commit. Review the resulting
+   submodule pointer change in this repository.
+3. Rebuild and validate the Linux backend from that exact commit, update the
+   reviewed backend artifact used by the store build, and run the relevant
+   plugin tests and packaging checks.
+4. Build and inspect the actual Decky CLI archive and test it on SteamOS before
+   considering an update to the existing store PR.
+
+The currently pinned tracked backend predates the latest native source changes.
+It is a development placeholder, not a validated release artifact. Matching
+executable signatures or the control-protocol marker does not establish that it
+was built from the pinned source.

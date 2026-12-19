@@ -13,7 +13,7 @@ export default {
   define: {
     __APP_VERSION__: JSON.stringify(packageMetadata.version),
   },
-  root: resolve(workspace, 'src/frontend/test-web'),
+  root: resolve(workspace, 'shared/ear-tuner/src/frontend/test-web'),
   resolve: {
     alias: {
       '@decky/manifest': resolve(workspace, 'plugin.json'),

@@ -1,5 +1,5 @@
 # Ad hoc toolchain file for comparing a Zig-cross-compiled rebuild of the
-# tracked native/build/decky_ear_tuner_backend against a fresh candidate
+# tracked shared/ear-tuner/native/build/decky_ear_tuner_backend against a fresh candidate
 # build. Not part of the maintained build system; used only for a one-off
 # validation during submission-readiness review. See docs/RELEASE_CHECKLIST.md.
 set(CMAKE_SYSTEM_NAME Linux)

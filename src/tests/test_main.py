@@ -24,6 +24,8 @@ import sys
 spec = importlib.util.spec_from_file_location("decky_plugin_main", sys.argv[1])
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
+import ear_tuner
+print(ear_tuner.__file__)
 """
 
         with tempfile.TemporaryDirectory() as working_directory:
@@ -36,6 +38,7 @@ spec.loader.exec_module(module)
             )
 
         self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertIn("shared/ear-tuner/src/ear_tuner/__init__.py", completed.stdout)
 
     def test_decky_import_fallback_creates_dummy_runtime(self):
         original_import = builtins.__import__

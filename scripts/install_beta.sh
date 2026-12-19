@@ -59,7 +59,7 @@ NORMALIZED_CONTENTS=""
 while IFS= read -r archive_path; do
     NORMALIZED_CONTENTS+="${archive_path#./}"$'\n'
 done <<< "${ARCHIVE_CONTENTS}"
-for required_file in package.json plugin.json main.py bin/service.sh dist/index.js \
+for required_file in package.json plugin.json main.py bin/service.sh bin/backend_process.py dist/index.js \
     bin/decky_ear_tuner_backend py_modules/ear_tuner/application_service.py; do
     grep -Fxq "${required_file}" <<< "${NORMALIZED_CONTENTS}" ||
         fail "Release archive is missing ${required_file}."
@@ -78,10 +78,10 @@ tar -xzf "${ARCHIVE}" --no-same-owner -C "${STAGE_DIR}"
 
 if [[ -f "${PLUGIN_DIR}/bin/service.sh" ]]; then
     echo "==> Stopping the installed Ear Tuner service"
-    bash "${PLUGIN_DIR}/bin/service.sh" stop || true
+    bash "${PLUGIN_DIR}/bin/service.sh" stop || fail "Could not stop the installed backend."
 elif [[ -f "${PLUGIN_DIR}/service.sh" ]]; then
     echo "==> Stopping the installed Ear Tuner service"
-    bash "${PLUGIN_DIR}/service.sh" stop || true
+    bash "${PLUGIN_DIR}/service.sh" stop || fail "Could not stop the installed backend."
 fi
 
 if [[ -e "${PLUGIN_DIR}" ]]; then

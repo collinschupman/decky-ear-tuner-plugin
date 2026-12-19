@@ -58,19 +58,20 @@ assume an earlier audit result or patch availability is still current.
 
 Inspect the archive under `release/` before submitting. It must include the
 Decky bundle, `package.json`, `main.py`, `py_modules/ear_tuner/`,
-`bin/service.sh`, the BSD-3-Clause `LICENSE`, and `bin/decky_ear_tuner_backend`.
+`bin/service.sh`, `bin/backend_process.py`, the BSD-3-Clause `LICENSE`, and
+`bin/decky_ear_tuner_backend`.
 
-The standard `pnpm run build` (and `build:decky`) stages Python modules from
-`src/ear_tuner/` into `py_modules/ear_tuner/` and stages the service script and
-native executable in `bin/`, which are included in the Decky CLI archive. It
-refuses an executable without the Unix-control protocol marker. It uses the
-reviewed, tracked Linux executable without requiring PipeWire development
-libraries in the store builder. `package:decky` additionally builds and tests
-the native target on a Linux build host, then packages that freshly built
-executable. Separately validate the tracked executable used by the store build
-against the submitted source, and test the archive installation separately from
-the linked development checkout. The script also produces `install-beta.sh` and
-a SHA-256 checksum beside the archive. Never include runtime credentials.
+The standard `pnpm run build` (and `build:decky`) stages Python modules from the
+pinned `shared/ear-tuner` submodule into `py_modules/ear_tuner/` and stages the
+service script and native executable in `bin/`, which are included in the Decky
+CLI archive. It refuses an executable without the Unix-control protocol marker.
+It uses the reviewed, tracked Linux executable without requiring PipeWire
+development libraries in the store builder. `package:decky` additionally builds
+and tests the native target on a Linux build host, then packages that freshly
+built executable. Separately validate the tracked executable used by the store
+build against the submitted source, and test the archive installation separately
+from the linked development checkout. The script also produces `install-beta.sh`
+and a SHA-256 checksum beside the archive. Never include runtime credentials.
 
 ## Rebuild the tracked Linux backend
 
@@ -95,12 +96,12 @@ runtime versions, linked libraries, and security properties with the intended
 SteamOS target. A different toolchain can change dependencies and license
 obligations; update the third-party notices when needed.
 
-Only replace the tracked `native/build/decky_ear_tuner_backend` after reviewing
-the build and its compatibility. Rebuild the Decky CLI archive and confirm its
-`bin/decky_ear_tuner_backend` matches the reviewed tracked executable. The
-separate release archive uses the executable built during packaging, so validate
-that archive independently. Test the final candidate on a Steam Deck before
-moving the store pull request's submodule.
+Update the tracked backend in `ear-tuner` only after reviewing the build and its
+compatibility, then update the plugin's submodule pin. Rebuild the Decky CLI
+archive and confirm its `bin/decky_ear_tuner_backend` matches the reviewed
+tracked executable. The separate release archive uses the executable built
+during packaging, so validate that archive independently. Test the final
+candidate on a Steam Deck before moving the store pull request's submodule.
 
 ## Release archive installation
 

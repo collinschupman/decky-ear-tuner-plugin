@@ -34,7 +34,6 @@
     "build:decky": "rollup -c && node scripts/stage_runtime.mjs",
     "package:decky": "bash scripts/package_decky.sh",
     "hooks:install": "git config core.hooksPath .githooks",
-    "postinstall": "git config core.hooksPath .githooks",
     "format": "bash scripts/format.sh",
     "format:check": "bash scripts/check_style.sh",
     "preview": "vite preview",

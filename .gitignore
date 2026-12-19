@@ -12,7 +12,6 @@ release/
 
 # C++ build artifacts
 native/build/*
-!native/build/decky_ear_tuner_backend
 native/build-current/
 backend/build/
 

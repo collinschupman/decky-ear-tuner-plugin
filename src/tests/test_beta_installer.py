@@ -37,6 +37,7 @@ class BetaInstallerTests(unittest.TestCase):
         (package_root / "plugin.json").write_text("{}", encoding="utf-8")
         (package_root / "main.py").write_text("", encoding="utf-8")
         (native / "service.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+        (native / "backend_process.py").write_text("", encoding="utf-8")
         (package_root / "dist" / "index.js").write_text("", encoding="utf-8")
         (application_package / "application_service.py").write_text(
             "", encoding="utf-8"
@@ -119,6 +120,24 @@ class BetaInstallerTests(unittest.TestCase):
         self.assertIn(f"-C {self.decky_home}/.ear-tuner.stage.", extraction_command)
         self.assertIn("--no-same-owner", extraction_command)
         self.assertNotIn(str(self.decky_home / "plugins"), extraction_command)
+
+    def test_refuses_to_replace_plugin_when_backend_cannot_be_stopped(self):
+        archive = self.create_release_archive()
+        plugin_dir = self.decky_home / "plugins" / "ear-tuner"
+        plugin_dir.mkdir(parents=True)
+        (plugin_dir / "service.sh").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+
+        completed = subprocess.run(
+            ["bash", str(INSTALLER), str(archive)],
+            capture_output=True,
+            text=True,
+            env={**os.environ, "DECKY_HOME": str(self.decky_home)},
+            check=False,
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn("Could not stop the installed backend", completed.stderr)
+        self.assertTrue((plugin_dir / "service.sh").is_file())
+        self.assertFalse((plugin_dir / "bin").exists())
 
 
 class DevelopmentInstallerTests(unittest.TestCase):

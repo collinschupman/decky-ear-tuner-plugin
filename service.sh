@@ -6,7 +6,7 @@ if [[ "$(basename "${SCRIPT_DIR}")" == "bin" && -f "${SCRIPT_DIR}/../main.py" ]]
 fi
 
 DEVELOPMENT_BACKEND_BIN="${SCRIPT_DIR}/native/build-current/decky_ear_tuner_backend"
-RELEASE_BACKEND_BIN="${SCRIPT_DIR}/native/build/decky_ear_tuner_backend"
+RELEASE_BACKEND_BIN="${SCRIPT_DIR}/shared/ear-tuner/native/build/decky_ear_tuner_backend"
 if [[ -x "${DEVELOPMENT_BACKEND_BIN}" ]]; then
     BACKEND_BIN="${DEVELOPMENT_BACKEND_BIN}"
 elif [[ -f "${SCRIPT_DIR}/bin/decky_ear_tuner_backend" ]]; then
@@ -26,12 +26,16 @@ run_host() {
     fi
 }
 
-CREDENTIALS_HELPER="${SCRIPT_DIR}/src/ear_tuner/control_credentials.py"
+CREDENTIALS_HELPER="${SCRIPT_DIR}/shared/ear-tuner/src/ear_tuner/control_credentials.py"
 if [[ ! -f "${CREDENTIALS_HELPER}" ]]; then
     CREDENTIALS_HELPER="${SCRIPT_DIR}/py_modules/ear_tuner/control_credentials.py"
 fi
 if [[ ! -f "${CREDENTIALS_HELPER}" ]]; then
     CREDENTIALS_HELPER="${SCRIPT_DIR}/ear_tuner/control_credentials.py"
+fi
+PROCESS_HELPER="${SCRIPT_DIR}/backend_process.py"
+if [[ ! -f "${PROCESS_HELPER}" ]]; then
+    PROCESS_HELPER="${SCRIPT_DIR}/bin/backend_process.py"
 fi
 # shellcheck disable=SC2016 # Expanded by the host shell.
 _runtime=$(run_host sh -c 'printf "%s" "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"')
@@ -43,7 +47,7 @@ control_request() {
 }
 
 start_backend() {
-    stop_backend
+    stop_backend || return 1
     if [[ ! -f "${BACKEND_BIN}" ]]; then
         echo "ERROR: ${BACKEND_BIN} not found" >&2
         return 1
@@ -55,23 +59,15 @@ start_backend() {
     local token_file
     token_file=$(run_host python3 "${CREDENTIALS_HELPER}" ensure) || return 1
     echo "Starting native PipeWire backend..."
-    # shellcheck disable=SC2016 # Expanded by the host shell.
-    run_host sh -c \
-        'nohup "$2" --control-token-file "$4" > "$3" 2>&1 < /dev/null & echo "$!" > "$1"' \
-        sh "${BACKEND_PID_FILE}" "${BACKEND_BIN}" "${BACKEND_LOG}" "${token_file}"
+    run_host python3 "${PROCESS_HELPER}" start "${BACKEND_PID_FILE}" \
+        "${BACKEND_LOG}" "${BACKEND_BIN}" "${token_file}" || return 1
     echo "Backend launch requested"
 }
 
 stop_backend() {
-    local pid
-    pid=$(run_host cat "${BACKEND_PID_FILE}" 2> /dev/null || true)
-    if [[ -n "${pid}" ]] && run_host kill -0 "${pid}" 2> /dev/null; then
-        run_host kill -TERM "${pid}" 2> /dev/null || true
-    fi
-    run_host pkill -TERM -f "^${BACKEND_BIN}( |$)" 2> /dev/null || true
-    sleep 0.3
-    run_host pkill -KILL -f "^${BACKEND_BIN}( |$)" 2> /dev/null || true
-    run_host rm -f "${BACKEND_PID_FILE}"
+    run_host python3 "${PROCESS_HELPER}" stop "${BACKEND_PID_FILE}" \
+        "${DEVELOPMENT_BACKEND_BIN}" "${SCRIPT_DIR}/bin/decky_ear_tuner_backend" \
+        "${RELEASE_BACKEND_BIN}"
 }
 
 remove_legacy_alert_policy() {
@@ -115,15 +111,18 @@ cmd_start() {
 
 cmd_stop() {
     echo "=== Stopping Ear Tuner ==="
-    stop_backend
+    stop_backend || return 1
     echo "=== Ear Tuner stopped ==="
 }
 
 cmd_status() {
     echo "--- Ear Tuner status ---"
-    local pid
-    pid=$(run_host cat "${BACKEND_PID_FILE}" 2> /dev/null || true)
-    if [[ -n "${pid}" ]] && run_host kill -0 "${pid}" 2> /dev/null; then
+    local pid status
+    pid=$(run_host python3 "${PROCESS_HELPER}" status "${BACKEND_PID_FILE}" \
+        "${DEVELOPMENT_BACKEND_BIN}" "${SCRIPT_DIR}/bin/decky_ear_tuner_backend" \
+        "${RELEASE_BACKEND_BIN}")
+    status=$?
+    if [[ "${status}" -eq 0 ]]; then
         echo "backend  : running (pid ${pid})"
         echo "scheduler: TID CLS RTPRIO PRI COMMAND (FF/RR indicates real-time)"
         run_host ps -L -p "${pid}" -o tid=,cls=,rtprio=,pri=,comm= || true
@@ -134,7 +133,10 @@ cmd_status() {
         else
             echo "audio    : diagnostics unavailable"
         fi
-    elif [[ -n "${pid}" ]]; then
+    elif [[ "${status}" -ne 1 ]]; then
+        echo "backend  : process check failed" >&2
+        return "${status}"
+    elif run_host test -f "${BACKEND_PID_FILE}"; then
         echo "backend  : stopped (stale pid file)"
     else
         echo "backend  : stopped"
@@ -161,7 +163,7 @@ case "${1:-}" in
         run_host pw-cli info 0 > /dev/null 2>&1
         ;;
     uninstall)
-        cmd_stop
+        cmd_stop || exit $?
         remove_legacy_alert_policy
         ;;
     *)

@@ -6,11 +6,12 @@ import os
 import sys
 
 script_directory = os.path.dirname(os.path.abspath(__file__))
-source_directory = os.path.join(script_directory, "src")
+source_directory = os.path.join(script_directory, "shared", "ear-tuner", "src")
 packaged_directory = os.path.join(script_directory, "py_modules")
 for import_directory in (script_directory, packaged_directory, source_directory):
-    if import_directory not in sys.path:
-        sys.path.insert(0, import_directory)
+    if import_directory in sys.path:
+        sys.path.remove(import_directory)
+    sys.path.insert(0, import_directory)
 
 from ear_tuner.application_service import EarTunerCoordinator  # noqa: E402
 from ear_tuner.backend_client import BackendClient  # noqa: E402

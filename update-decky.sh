@@ -30,5 +30,8 @@ UPSTREAM="$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' \
 echo "==> Pulling the latest Ear Tuner update from ${UPSTREAM}"
 git pull --ff-only
 
+echo "==> Updating the pinned Ear Tuner source"
+git submodule update --init --recursive
+
 echo "==> Building and installing the updated Decky plugin"
 exec "${ROOT_DIR}/install-decky.sh" "$@"

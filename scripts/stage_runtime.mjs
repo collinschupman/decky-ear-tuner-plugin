@@ -3,12 +3,18 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const source = path.join(root, 'src', 'ear_tuner')
-const modules = (await readdir(source)).filter((name) => name.endsWith('.py'))
-if (
-  !modules.includes('__init__.py') ||
-  !modules.includes('application_service.py')
-) {
+const source = path.join(root, 'shared', 'ear-tuner', 'src', 'ear_tuner')
+const modules = [
+  '__init__.py',
+  'application_service.py',
+  'backend_client.py',
+  'control_credentials.py',
+  'desktop_server.py',
+  'service.py',
+  'settings.py',
+]
+const available = await readdir(source)
+if (modules.some((name) => !available.includes(name))) {
   throw new Error('Ear Tuner Python runtime sources are incomplete')
 }
 
@@ -40,14 +46,18 @@ async function stage(directory, files) {
     }
   }
   for (const [name, original] of files) {
-    await copyFile(path.join(root, original), path.join(destination, name))
+    await copyFile(path.resolve(root, original), path.join(destination, name))
   }
   await writeFile(marker, JSON.stringify([...files.keys()]) + '\n')
 }
 
-const backend = 'native/build/decky_ear_tuner_backend'
+const backend =
+  process.env.EAR_TUNER_BACKEND_BIN ??
+  'shared/ear-tuner/native/build/decky_ear_tuner_backend'
 if (
-  !(await readFile(path.join(root, backend))).includes('EarTunerUnixControlV1')
+  !(await readFile(path.resolve(root, backend))).includes(
+    'EarTunerUnixControlV1',
+  )
 ) {
   throw new Error(
     'Native backend is stale; rebuild it with Unix control support before staging',
@@ -56,12 +66,15 @@ if (
 
 await stage(
   'py_modules/ear_tuner',
-  new Map(modules.map((name) => [name, `src/ear_tuner/${name}`])),
+  new Map(
+    modules.map((name) => [name, `shared/ear-tuner/src/ear_tuner/${name}`]),
+  ),
 )
 await stage(
   'bin',
   new Map([
     ['service.sh', 'service.sh'],
+    ['backend_process.py', 'backend_process.py'],
     ['decky_ear_tuner_backend', backend],
   ]),
 )

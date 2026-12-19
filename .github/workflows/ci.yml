@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          submodules: recursive
 
       - name: Install realtime toolchain and native dependencies
         run: >-
@@ -43,6 +45,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          submodules: recursive
 
       - name: Set up pnpm
         uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
@@ -75,7 +79,9 @@ jobs:
         run: pnpm run format:check
 
       - name: Run Python tests
-        run: python -m unittest discover -s src/tests -t src -v
+        run:
+          PYTHONPATH=shared/ear-tuner/src python -m unittest discover -s
+          src/tests -t src -v
 
       - name: Run frontend tests
         run: pnpm test
@@ -85,3 +91,17 @@ jobs:
 
       - name: Build, test, and inspect release archive
         run: pnpm run package:decky
+
+      - name: Upload Deck testing package
+        if:
+          github.event_name == 'push' && startsWith(github.ref,
+          'refs/heads/deck-testing')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ear-tuner-deck-test-${{ github.sha }}
+          path: |
+            release/ear-tuner-*.tar.gz
+            release/ear-tuner-*.tar.gz.sha256
+            release/install-beta.sh
+          if-no-files-found: error
+          retention-days: 7

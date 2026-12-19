@@ -11,10 +11,11 @@ Corepack, and Python 3.10 or newer. Clone the repository and install
 dependencies:
 
 ```bash
-git clone https://github.com/collinschupman/decky-ear-tuner-plugin.git
+git clone --recurse-submodules https://github.com/collinschupman/decky-ear-tuner-plugin.git
 cd decky-ear-tuner-plugin
 corepack enable
 pnpm install --frozen-lockfile
+pnpm run hooks:install
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-dev.txt
 ```
@@ -39,21 +40,20 @@ The installed Decky plugin uses Decky's RPC instead.
 
 ## Project map
 
-| Area                              | Source                |
-| --------------------------------- | --------------------- |
-| Decky UI                          | `src/frontend/decky/` |
-| Settings and application behavior | `src/ear_tuner/`      |
-| Reusable DSP                      | `src/dsp/`            |
-| Native core and platform adapters | `src/native/`         |
+| Area                            | Source                                                         |
+| ------------------------------- | -------------------------------------------------------------- |
+| Decky UI entrypoint             | `src/frontend/decky/index.tsx`                                 |
+| Shared application and UI       | `shared/ear-tuner/src/`                                        |
+| Reusable DSP and native runtime | `shared/ear-tuner/src/dsp/` and `shared/ear-tuner/src/native/` |
 
 Decky loads root `main.py` and `plugin.json`; the release service script is
 packaged as `bin/service.sh`. Keep Decky RPC methods in `main.py` and
-application behavior in `src/ear_tuner/`. WirePlumber owns audio routing;
-`service.sh` manages the native backend lifecycle. See the
+application behavior in the `ear-tuner` repository. WirePlumber owns audio
+routing; `service.sh` manages the native backend lifecycle. See the
 [architecture guide](ARCHITECTURE.md) for runtime details and the
 [native backend guide](../native/README.md) for DSP, diagnostics, and advanced
-native testing. See [shared code](SHARED_CODE.md) for snapshot provenance and
-how updates reach this repository.
+native testing. See [shared code](SHARED_CODE.md) for the pinned source and how
+updates reach this repository.
 
 ## Tests and contributions
 
@@ -69,10 +69,12 @@ From the checkout in Desktop Mode, open native Konsole and run:
 ./install-decky.sh
 ```
 
-The installer builds the frontend and native backend, runs native tests, and
-links the checkout into Decky. It never disables SteamOS read-only protection or
-changes SteamOS/Arch system packages. If build dependencies are missing, use a
-prepared development SDK/build host or the
+The installer builds and tests the native backend from the pinned shared source
+before staging it with the frontend, then links the checkout into Decky.
+`--link-only` skips rebuilding and requires an existing development backend; do
+not use it to validate a new source revision. It never disables SteamOS
+read-only protection or changes SteamOS/Arch system packages. If build
+dependencies are missing, use a prepared development SDK/build host or the
 [prebuilt release installer](../README.md) instead. On other supported Linux
 distributions it can install dependencies with administrator permission. It can
 also install missing Decky Loader through the official installer. Return to Game
@@ -95,3 +97,8 @@ Decky's unload hook stops the backend and removes its audio nodes. For release
 packaging and device validation, see the
 [release checklist](RELEASE_CHECKLIST.md) and
 [Decky submission guide](DECKY_SUBMISSION.md).
+
+Backend process management requires Linux pidfd support. An older PID file
+without a process start time cannot safely identify a still-running backend:
+stop that earlier backend through its original plugin or reboot before retrying.
+Do not delete the PID file to bypass a process-ownership error.

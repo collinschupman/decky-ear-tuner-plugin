@@ -7,7 +7,7 @@ PLUGIN_DIR="${DECKY_HOME}/plugins/ear-tuner"
 LEGACY_PLUGIN_DIR="${DECKY_HOME}/plugins/asymmetrical-hearing"
 
 echo "==> Stopping audio processing and removing Ear Tuner filter nodes"
-bash "${ROOT_DIR}/service.sh" uninstall || true
+bash "${ROOT_DIR}/service.sh" uninstall
 
 removed=false
 for plugin_dir in "${PLUGIN_DIR}" "${LEGACY_PLUGIN_DIR}"; do

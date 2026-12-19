@@ -24,7 +24,7 @@ Fork the repository on GitHub and clone your fork. Configure the original
 repository as the upstream remote:
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/decky-ear-tuner-plugin.git
+git clone --recurse-submodules https://github.com/YOUR-USERNAME/decky-ear-tuner-plugin.git
 cd decky-ear-tuner-plugin
 git remote add upstream https://github.com/collinschupman/decky-ear-tuner-plugin.git
 ```
@@ -66,14 +66,13 @@ pnpm run package:decky
 
 `pnpm run package:decky` builds and tests the native backend and requires Linux
 or SteamOS; it cannot complete on macOS. If you cannot run it, say so in your
-pull request. Packaging rebuilds the tracked release executable in place, so
-review `git status` and don't include binary changes unless intentionally
-updating the release artifact. CI also runs RealtimeSanitizer checks for native
-audio callbacks. CodeQL scans C++, JavaScript/TypeScript, and Python on pull
-requests and `main`, and weekly for newly detected issues. GitHub Actions must
-be pinned to full commit SHAs; Dependabot maintains those pins. Routine minor
-and patch dependency updates are grouped, while major updates remain separate
-for review.
+pull request. Packaging builds a separate release executable without replacing
+the tracked store-build executable. CI also runs RealtimeSanitizer checks for
+native audio callbacks. CodeQL scans C++, JavaScript/TypeScript, and Python on
+pull requests and `main`, and weekly for newly detected issues. GitHub Actions
+must be pinned to full commit SHAs; Dependabot maintains those pins. Routine
+minor and patch dependency updates are grouped, while major updates remain
+separate for review.
 
 See the [developer guide](../docs/DEVELOPERS.md) for setup and source layout.
 Release packaging and real-device validation are maintainer tasks; see the

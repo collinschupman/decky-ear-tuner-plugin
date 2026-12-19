@@ -40,7 +40,7 @@ cmake -S native -B "${VALIDATION_BUILD_DIR}" -DCMAKE_BUILD_TYPE=Release
 cmake --build "${VALIDATION_BUILD_DIR}" --target decky_ear_tuner_backend --parallel
 cmake --build "${VALIDATION_BUILD_DIR}" --parallel
 ctest --test-dir "${VALIDATION_BUILD_DIR}" --output-on-failure
-pnpm run build:decky
+EAR_TUNER_BACKEND_BIN="${BACKEND_BIN}" pnpm run build:decky
 
 [[ -f dist/index.js ]] || {
     echo "ERROR: Decky bundle was not created at dist/index.js." >&2
@@ -63,6 +63,7 @@ cp -R py_modules "${STAGE_DIR}/"
 find "${STAGE_DIR}/py_modules" -type d -name "__pycache__" -prune -exec rm -rf {} +
 cp -R dist/. "${STAGE_DIR}/dist/"
 cp service.sh "${STAGE_DIR}/bin/"
+cp backend_process.py "${STAGE_DIR}/bin/"
 cp "${BACKEND_BIN}" "${STAGE_DIR}/bin/"
 chmod +x "${STAGE_DIR}/bin/service.sh" "${STAGE_DIR}/bin/decky_ear_tuner_backend"
 

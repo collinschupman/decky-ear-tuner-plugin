@@ -2,7 +2,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUTPUT_PATH="${1:-${SCRIPT_DIR}/src/frontend/decky/assets/test-sample.flac}"
+OUTPUT_PATH="${1:-${SCRIPT_DIR}/tmp/test-sample.flac}"
 
 command -v ffmpeg > /dev/null 2>&1 || {
     echo "ERROR: ffmpeg is required to generate the listening sample." >&2
