@@ -192,6 +192,42 @@ class BackendProcessTests(unittest.TestCase):
         self.assertEqual(self.pid_file.read_text(), "1234 999\n")
 
 
+@unittest.skipUnless(sys.platform == "linux", "Requires Linux pidfds")
+class LinuxBackendProcessTests(unittest.TestCase):
+    def setUp(self):
+        self.tempdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tempdir.cleanup)
+        self.pid_file = Path(self.tempdir.name) / "backend.pid"
+        self.process = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(60)"]
+        )
+        self.addCleanup(self._stop_process)
+
+    def _stop_process(self):
+        if self.process.poll() is None:
+            self.process.terminate()
+        self.process.wait(timeout=5)
+
+    def test_owned_process_is_stopped_via_pidfd(self):
+        started = backend_process._start_time(self.process.pid)
+        self.pid_file.write_text(f"{self.process.pid} {started}\n", encoding="ascii")
+
+        backend_process.stop(self.pid_file, [Path(sys.executable)])
+
+        self.assertEqual(self.process.wait(timeout=5), -signal.SIGTERM)
+        self.assertFalse(self.pid_file.exists())
+
+    def test_mismatched_start_time_does_not_stop_process(self):
+        started = int(backend_process._start_time(self.process.pid)) + 1
+        self.pid_file.write_text(f"{self.process.pid} {started}\n", encoding="ascii")
+
+        with self.assertRaises(RuntimeError):
+            backend_process.stop(self.pid_file, [Path(sys.executable)])
+
+        self.assertIsNone(self.process.poll())
+        self.assertTrue(self.pid_file.exists())
+
+
 class SmartFilterServiceTests(unittest.TestCase):
     def setUp(self):
         self.tempdir = tempfile.TemporaryDirectory()
