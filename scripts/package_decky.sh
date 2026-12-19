@@ -36,7 +36,8 @@ cmp -s "${DECKY_API_DIR}/LICENSE" "${DECKY_UI_DIR}/LICENSE" || {
 }
 
 pnpm run typecheck
-cmake -S native -B "${VALIDATION_BUILD_DIR}" -DCMAKE_BUILD_TYPE=Release
+cmake -S native -B "${VALIDATION_BUILD_DIR}" -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_SKIP_RPATH=ON
 cmake --build "${VALIDATION_BUILD_DIR}" --target decky_ear_tuner_backend --parallel
 cmake --build "${VALIDATION_BUILD_DIR}" --parallel
 ctest --test-dir "${VALIDATION_BUILD_DIR}" --output-on-failure

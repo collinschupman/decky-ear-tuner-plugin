@@ -67,8 +67,8 @@ jobs:
 
       - name: Install native dependencies
         run: >-
-          sudo apt-get update && sudo apt-get install -y libpipewire-0.3-dev
-          pkg-config
+          sudo apt-get update && sudo apt-get install -y clang
+          libpipewire-0.3-dev pkg-config
 
       - name: Install compatible PipeWire SDK
         run: |
@@ -112,6 +112,8 @@ jobs:
 
       - name: Build, test, and inspect release archive
         run: pnpm run package:decky
+        env:
+          CXX: clang++
 
       - name: Check native glibc baseline
         run: |
@@ -121,6 +123,11 @@ jobs:
           if [[ -z "${required}" ]] ||
             [[ "$(printf '%s\n' "${required}" GLIBC_2.35 | sort -V | tail -n 1)" != "GLIBC_2.35" ]]; then
             echo "Backend requires glibc newer than 2.35" >&2
+            exit 1
+          fi
+          if readelf --dynamic native/build-current/package/decky_ear_tuner_backend |
+            grep -Eq '\((RPATH|RUNPATH)\)'; then
+            echo "Backend contains a build-time library search path" >&2
             exit 1
           fi
 
