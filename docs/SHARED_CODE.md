@@ -27,7 +27,6 @@ users do not need a separate Ear Tuner installation or source checkout.
 4. Build and inspect the actual Decky CLI archive and test it on SteamOS before
    considering an update to the existing store PR.
 
-The currently pinned tracked backend predates the latest native source changes.
-It is a development placeholder, not a validated release artifact. Matching
-executable signatures or the control-protocol marker does not establish that it
-was built from the pinned source.
+Matching executable signatures or the control-protocol marker does not establish
+that a backend was built from the pinned source. Record its build provenance and
+validate the actual store archive on the target device.

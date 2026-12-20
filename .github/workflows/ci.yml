@@ -68,7 +68,7 @@ jobs:
       - name: Install native dependencies
         run: >-
           sudo apt-get update && sudo apt-get install -y clang
-          libpipewire-0.3-dev pkg-config
+          libpipewire-0.3-dev pkg-config pipewire pipewire-bin
 
       - name: Install compatible PipeWire SDK
         run: |

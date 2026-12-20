@@ -1,15 +1,97 @@
 import os
+import platform
 import shutil
+import socket
 import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import unittest
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SHARED = ROOT / "shared" / "ear-tuner"
+
+
+@unittest.skipUnless(
+    sys.platform == "linux"
+    and platform.machine() == "x86_64"
+    and shutil.which("pipewire"),
+    "Linux x86-64 and PipeWire are required",
+)
+class TrackedBackendTests(unittest.TestCase):
+    def test_tracked_backend_rejects_malformed_control_parameters(self):
+        with tempfile.TemporaryDirectory() as runtime:
+            runtime_dir = Path(runtime)
+            environment = {**os.environ, "XDG_RUNTIME_DIR": runtime}
+            environment.pop("LD_LIBRARY_PATH", None)
+            token = "a" * 64
+            token_path = runtime_dir / "control.token"
+            token_path.write_text(token + "\n", encoding="ascii")
+            token_path.chmod(0o600)
+            processes: list[subprocess.Popen[bytes]] = []
+
+            def wait_for(path: Path, process: subprocess.Popen[bytes]) -> None:
+                for _ in range(100):
+                    if path.exists():
+                        return
+                    if process.poll() is not None:
+                        self.fail(f"{process.args!r} exited with {process.returncode}")
+                    time.sleep(0.1)
+                self.fail(f"{path} was not created")
+
+            try:
+                pipewire = subprocess.Popen(
+                    ["pipewire"],
+                    env=environment,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                processes.append(pipewire)
+                wait_for(runtime_dir / "pipewire-0", pipewire)
+                backend = subprocess.Popen(
+                    [
+                        str(SHARED / "native/build/decky_ear_tuner_backend"),
+                        "--control-token-file",
+                        str(token_path),
+                    ],
+                    env=environment,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                processes.append(backend)
+                socket_path = runtime_dir / "control.sock"
+                wait_for(socket_path, backend)
+
+                def request(query: str) -> bytes:
+                    with socket.socket(socket.AF_UNIX) as connection:
+                        connection.settimeout(3)
+                        connection.connect(str(socket_path))
+                        connection.sendall(
+                            (
+                                f"GET /api/v1/control?{query} HTTP/1.1\r\n"
+                                f"Host: localhost\r\n"
+                                f"Authorization: Bearer {token}\r\n\r\n"
+                            ).encode()
+                        )
+                        return connection.recv(4096).split(b"\r\n", 1)[0]
+
+                self.assertIn(b"200 OK", request("focus_enabled=0"))
+                self.assertIn(
+                    b"400 Bad Request",
+                    request("focus_enabled=1&output_gain=nan"),
+                )
+            finally:
+                for process in reversed(processes):
+                    if process.poll() is None:
+                        process.terminate()
+                        try:
+                            process.wait(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            process.kill()
+                            process.wait()
 
 
 class PackagingTests(unittest.TestCase):
