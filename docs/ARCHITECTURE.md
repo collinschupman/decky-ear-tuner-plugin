@@ -7,25 +7,25 @@ behavior, host integration, and user interfaces.
 ## Source modules
 
 ```text
-src/dsp/
+shared/ear-tuner/src/dsp/
   Reusable DSP algorithms, policies, and DSP-focused tests.
 
-src/native/core/ear_tuner/
+shared/ear-tuner/src/native/core/ear_tuner/
   Platform-independent Ear Tuner behavior, control state, and DSP composition.
 
-src/native/core/http/
+shared/ear-tuner/src/native/core/http/
   Platform-independent parsing of the versioned control request.
 
-src/native/platform/posix/http/
+shared/ear-tuner/src/native/platform/posix/http/
   POSIX socket transport for the native control API.
 
-src/native/platform/linux/pipewire/
+shared/ear-tuner/src/native/platform/linux/pipewire/
   PipeWire smart-filter streams and real-time audio transfer.
 
-src/native/platform/linux/main.cpp
+shared/ear-tuner/src/native/platform/linux/main.cpp
   Linux/PipeWire runtime startup and shutdown.
 
-src/ear_tuner/
+shared/ear-tuner/src/ear_tuner/
   Python settings validation, application coordination, and external adapters.
 
 main.py
@@ -34,11 +34,11 @@ main.py
 service.sh
   Native runtime lifecycle and readiness checks.
 
-src/frontend/decky/
-  Production Decky UI shipped with the plugin.
+src/frontend/decky/index.tsx
+  Decky UI entrypoint.
 
-src/frontend/test-web/
-  Browser adapters for the shared production UI.
+shared/ear-tuner/src/frontend/
+  Shared UI and browser adapters.
 ```
 
 The intended dependency direction is:
@@ -56,10 +56,9 @@ native platform adapter
 Decky Python backend and service lifecycle
 ```
 
-The `src/dsp/` and `src/native/core/` modules must remain independent of
-PipeWire, POSIX sockets, Decky APIs, filesystem state, and plugin persistence.
-Platform adapters compose the portable core with each host's audio and transport
-APIs.
+The shared DSP and native core modules must remain independent of PipeWire,
+POSIX sockets, Decky APIs, filesystem state, and plugin persistence. Platform
+adapters compose the portable core with each host's audio and transport APIs.
 
 ## Runtime flow
 
@@ -92,7 +91,7 @@ to one shared event loop, including calls from separate HTTP threads.
 ## Build targets
 
 - `ear_tuner_dsp`: header-only CMake interface target for reusable DSP.
-- `test_dsp`: tests owned by the DSP module under `src/dsp/`.
+- `test_dsp`: tests owned by the shared DSP module.
 - `ear_tuner_core`: portable Ear Tuner control and DSP composition library.
 - `test_core`: platform-agnostic control, parsing, and DSP composition tests.
 - `ear_tuner_posix_http`: POSIX socket HTTP control transport.
@@ -103,23 +102,15 @@ The portable DSP/core targets and tests do not require PipeWire. The POSIX HTTP
 transport is separate from the core, and the Linux runtime is only enabled when
 the PipeWire development package is available.
 
-On macOS, `ear_tuner_macos` composes the same core and POSIX control transport
-with `src/native/platform/macos/`. Its private Core Audio aggregate taps audio
-destined for the current default output and sends processed audio back to that
-endpoint without changing system routing. `ear_tuner.macos_desktop` hosts the
-built browser UI and application coordinator, while `ear_tuner.macos_service`
-owns the native process. The Decky entrypoint and Linux service are not used by
-this desktop host. See [MACOS.md](MACOS.md) for setup, routing boundaries, and
-validation.
-
 ## Production boundary
 
 The Decky UI and compiled native runtime ship with the plugin. The reviewed
-release backend is tracked at `native/build/decky_ear_tuner_backend` because the
-Deckbrew builder does not provide PipeWire development libraries; all other
-native build output remains ignored. The Python application package ships with
-the plugin; frontend source, C++ source, tests, and development tooling do not
-ship in the production archive.
+store-build backend is supplied by the pinned `ear-tuner` submodule because the
+Deckbrew frontend builder does not provide PipeWire development libraries. Its
+current binary is not yet validated against the pinned source; see the release
+checklist. The Python application package ships with the plugin; frontend
+source, C++ source, tests, and development tooling do not ship in the production
+archive.
 
 A production archive contains:
 
@@ -128,11 +119,12 @@ LICENSE
 package.json
 plugin.json
 main.py
-service.sh
-ear_tuner/
+bin/service.sh
+bin/backend_process.py
+py_modules/ear_tuner/
 dist/index.js
 dist/assets/
-native/build/decky_ear_tuner_backend
+bin/decky_ear_tuner_backend
 ```
 
 Decky reads `package.json` to classify `dist/index.js` as an ES module. Omitting
@@ -144,18 +136,27 @@ backend target to build successfully before it can use an executable; an
 existing tracked binary is not a fallback for missing PipeWire build
 dependencies.
 
-The standard frontend/store build also stages `src/ear_tuner/` Python modules at
-root `ear_tuner/`, outside the store builder's excluded `src/` directory.
-Archive packaging uses that staged package; cached bytecode and runtime
-credentials are not staged. The root Python entrypoint supports both layouts.
-The service prefers the development executable under `native/build-current/`
-when present and otherwise uses the release executable.
+The standard frontend/store build stages shared Python modules in
+`py_modules/ear_tuner/`, and the service and executable in `bin/`, which the
+Decky CLI includes in its archive. The separate release-archive script packages
+its freshly built backend instead of the tracked executable. Cached bytecode and
+runtime credentials are not staged. The development installer builds the native
+backend before staging it; the standard store build still uses the tracked,
+unverified binary until it is replaced and validated. The root Python entrypoint
+supports both layouts. The service prefers the development executable under
+`native/build-current/` when present and otherwise uses the packaged or release
+executable.
+
+The service records the backend PID and Linux process start time. Its process
+helper verifies both the executable and start time and signals through a pidfd,
+so PID reuse cannot redirect termination to a different process.
 
 Decky settings travel through public Decky RPC methods, not direct browser
 requests to the native service. The Python coordinator and service script
-authenticate native requests using a private per-login runtime credential; every
-native endpoint checks it before reading or mutating state. See the native guide
-for credential permissions and authenticated diagnostic commands.
+authenticate native requests over a Unix socket in a private per-login runtime
+directory; every native endpoint checks the credential before reading or
+mutating state. See the native guide for credential permissions and
+authenticated diagnostic commands.
 
 See [DEVELOPERS.md](DEVELOPERS.md) for setup and checks, and the
 [native backend guide](../native/README.md) for the control API and DSP details.

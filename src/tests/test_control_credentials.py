@@ -1,10 +1,10 @@
 import http.server
 import os
+import socketserver
 import stat
 import tempfile
 import threading
 import unittest
-import urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -18,7 +18,7 @@ from ear_tuner.control_credentials import (
 
 class ControlCredentialTests(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory()
+        self.temporary = tempfile.TemporaryDirectory(dir="/tmp")
         self.addCleanup(self.temporary.cleanup)
         self.runtime = Path(self.temporary.name).resolve()
         self.environment = patch.dict(
@@ -134,11 +134,14 @@ class ControlCredentialTests(unittest.TestCase):
                 self.end_headers()
                 self.wfile.write(b"OK")
 
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        class UnixServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+            daemon_threads = True
+
+        server = UnixServer(str(path.parent / "control.sock"), Handler)
         worker = threading.Thread(target=server.serve_forever)
         worker.start()
         try:
-            url = f"http://127.0.0.1:{server.server_port}/api/v1/control"
+            url = "http://127.0.0.1:19285/api/v1/control"
             with patch.dict(
                 os.environ,
                 {
@@ -158,7 +161,7 @@ class ControlCredentialTests(unittest.TestCase):
                 control_request(url, 2)
             redirect[0] = True
             before = len(requests)
-            with self.assertRaises(urllib.error.HTTPError):
+            with self.assertRaisesRegex(ValueError, "authenticated control protocol"):
                 control_request(url, 2)
             self.assertEqual(len(requests), before + 1)
             for unsafe in (
@@ -172,3 +175,32 @@ class ControlCredentialTests(unittest.TestCase):
             server.shutdown()
             worker.join()
             server.server_close()
+
+    def test_control_request_refuses_non_socket_before_sending_credentials(self):
+        path = ensure_control_token().parent / "control.sock"
+        path.write_text("not a socket")
+        with self.assertRaises(PermissionError):
+            control_request("http://127.0.0.1:19285/api/v1/control", 1)
+
+    def test_flatpak_control_requests_run_on_host(self):
+        with (
+            patch.dict(os.environ, {"FLATPAK_ID": "test.flatpak"}),
+            patch(
+                "ear_tuner.control_credentials.shutil.which",
+                return_value="/bin/flatpak-spawn",
+            ),
+            patch(
+                "ear_tuner.control_credentials.subprocess.run",
+                return_value=Mock(stdout=b"OK"),
+            ) as run,
+        ):
+            self.assertEqual(
+                control_request("http://127.0.0.1:19285/api/v1/control", 2), b"OK"
+            )
+            self.assertEqual(
+                run.call_args.args[0][:3], ["flatpak-spawn", "--host", "python3"]
+            )
+            self.assertEqual(
+                run.call_args.args[0][-2:],
+                ["http://127.0.0.1:19285/api/v1/control", "2"],
+            )

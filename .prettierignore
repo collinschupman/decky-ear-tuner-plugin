@@ -1,4 +1,5 @@
 native/build/
+shared/ear-tuner/
 dist/
 dist-web/
 node_modules/

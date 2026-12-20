@@ -57,18 +57,51 @@ whether affected dependencies ship in the archive or are build-only; do not
 assume an earlier audit result or patch availability is still current.
 
 Inspect the archive under `release/` before submitting. It must include the
-Decky bundle, `package.json`, `main.py`, the `ear_tuner/` Python package,
-`service.sh`, the BSD-3-Clause `LICENSE`, and the native backend executable.
+Decky bundle, `package.json`, `main.py`, `py_modules/ear_tuner/`,
+`bin/service.sh`, `bin/backend_process.py`, the BSD-3-Clause `LICENSE`, and
+`bin/decky_ear_tuner_backend`.
 
-The standard `pnpm run build` (and `build:decky`) stages Python modules from
-`src/ear_tuner/` into root `ear_tuner/`, so the store builder can exclude `src/`
-without losing the runtime. It uses the reviewed, tracked Linux executable
-without requiring PipeWire development libraries in the store builder.
-`package:decky` additionally rebuilds and tests the native executable on a Linux
-build host, then copies the staged Python package into the archive. It also
-produces `install-beta.sh` and a SHA-256 checksum beside the archive. Never
-include runtime credentials. Test the archive installation separately from the
-linked development checkout.
+The standard `pnpm run build` (and `build:decky`) stages Python modules from the
+pinned `shared/ear-tuner` submodule into `py_modules/ear_tuner/` and stages the
+service script and native executable in `bin/`, which are included in the Decky
+CLI archive. It refuses an executable without the Unix-control protocol marker.
+It uses the reviewed, tracked Linux executable without requiring PipeWire
+development libraries in the store builder. `package:decky` additionally builds
+and tests the native target on a Linux build host, then packages that freshly
+built executable. Separately validate the tracked executable used by the store
+build against the submitted source, and test the archive installation separately
+from the linked development checkout. The script also produces `install-beta.sh`
+and a SHA-256 checksum beside the archive. Never include runtime credentials.
+
+## Rebuild the tracked Linux backend
+
+Use an x86-64 Linux development host with CMake, a C++17 compiler, pkg-config,
+PipeWire development headers, and binary inspection tools. Do not disable
+SteamOS read-only protection to install build dependencies. Build from the
+candidate source commit and run the complete native suite:
+
+```bash
+cmake -S native -B native/build-current/release -DCMAKE_BUILD_TYPE=Release
+cmake --build native/build-current/release --parallel
+ctest --test-dir native/build-current/release --output-on-failure
+file native/build-current/release/decky_ear_tuner_backend
+ldd native/build-current/release/decky_ear_tuner_backend
+readelf -h -l -d -V native/build-current/release/decky_ear_tuner_backend
+sha256sum native/build-current/release/decky_ear_tuner_backend
+```
+
+Record the source commit, compiler and system versions, build options,
+dependencies, and checksum. Compare the ELF architecture, required glibc and C++
+runtime versions, linked libraries, and security properties with the intended
+SteamOS target. A different toolchain can change dependencies and license
+obligations; update the third-party notices when needed.
+
+Update the tracked backend in `ear-tuner` only after reviewing the build and its
+compatibility, then update the plugin's submodule pin. Rebuild the Decky CLI
+archive and confirm its `bin/decky_ear_tuner_backend` matches the reviewed
+tracked executable. The separate release archive uses the executable built
+during packaging, so validate that archive independently. Test the final
+candidate on a Steam Deck before moving the store pull request's submodule.
 
 ## Release archive installation
 
@@ -83,7 +116,10 @@ bash release/install-beta.sh \
 Replace the example archive path and checksum with the candidate release's
 values. The installer accepts a local archive or HTTPS URL and refuses to
 replace a development symlink. Use a separate test installation rather than
-deleting a checkout or persisted settings to bypass that protection.
+deleting a checkout or persisted settings to bypass that protection. Run the
+installer as the user who owns the Decky installation, without `sudo`. Release
+archives use neutral numeric ownership; the installer extracts files as the
+invoking user rather than restoring ownership recorded in the archive.
 
 ## Submission materials
 

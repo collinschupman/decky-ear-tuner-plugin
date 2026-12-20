@@ -1,14 +1,231 @@
+import importlib.util
 import os
 import shutil
+import signal
 import stat
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SERVICE_SCRIPT = ROOT / "service.sh"
+SPEC = importlib.util.spec_from_file_location(
+    "backend_process", ROOT / "backend_process.py"
+)
+backend_process = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(backend_process)
+
+
+class BackendProcessTests(unittest.TestCase):
+    def setUp(self):
+        self.tempdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tempdir.cleanup)
+        self.pid_file = Path(self.tempdir.name) / "backend.pid"
+        self.pid_file.write_text("1234 999\n", encoding="utf-8")
+        self.backend = Path(self.tempdir.name) / "backend"
+        self.backend.touch()
+
+    def test_stale_pid_never_signals_an_unrelated_process(self):
+        with (
+            patch.object(
+                backend_process.os, "pidfd_open", return_value=42, create=True
+            ),
+            patch.object(backend_process.os, "readlink", return_value="/unrelated"),
+            patch.object(backend_process.os.path, "realpath", side_effect=os.fspath),
+            patch.object(backend_process.os, "close"),
+            patch.object(
+                backend_process.signal, "pidfd_send_signal", create=True
+            ) as send,
+        ):
+            backend_process.stop(self.pid_file, [self.backend])
+        send.assert_not_called()
+        self.assertFalse(self.pid_file.exists())
+
+    def test_owned_backend_is_signaled_using_its_pidfd(self):
+        poller = Mock()
+        poller.poll.return_value = [(42, 1)]
+        with (
+            patch.object(
+                backend_process.os, "pidfd_open", return_value=42, create=True
+            ),
+            patch.object(
+                backend_process.os, "readlink", return_value=str(self.backend)
+            ),
+            patch.object(backend_process.os.path, "realpath", side_effect=os.fspath),
+            patch.object(backend_process, "_start_time", return_value="999"),
+            patch.object(backend_process.os, "close"),
+            patch.object(backend_process.select, "poll", return_value=poller),
+            patch.object(
+                backend_process.signal, "pidfd_send_signal", create=True
+            ) as send,
+        ):
+            backend_process.stop(self.pid_file, [self.backend])
+        send.assert_called_once_with(42, signal.SIGTERM)
+        self.assertFalse(self.pid_file.exists())
+
+    def test_failure_to_signal_keeps_pid_file(self):
+        with (
+            patch.object(
+                backend_process.os, "pidfd_open", return_value=42, create=True
+            ),
+            patch.object(
+                backend_process.os, "readlink", return_value=str(self.backend)
+            ),
+            patch.object(backend_process.os.path, "realpath", side_effect=os.fspath),
+            patch.object(backend_process, "_start_time", return_value="999"),
+            patch.object(backend_process.os, "close"),
+            patch.object(
+                backend_process.signal,
+                "pidfd_send_signal",
+                side_effect=PermissionError("denied"),
+                create=True,
+            ),
+        ):
+            with self.assertRaises(PermissionError):
+                backend_process.stop(self.pid_file, [self.backend])
+        self.assertTrue(self.pid_file.exists())
+
+    def test_backend_exit_during_inspection_is_treated_as_stale(self):
+        with (
+            patch.object(
+                backend_process.os, "pidfd_open", return_value=42, create=True
+            ),
+            patch.object(
+                backend_process.os, "readlink", return_value=str(self.backend)
+            ),
+            patch.object(backend_process.os.path, "realpath", side_effect=os.fspath),
+            patch.object(backend_process, "_start_time", side_effect=FileNotFoundError),
+            patch.object(backend_process, "_exited", return_value=True),
+            patch.object(backend_process.os, "close"),
+            patch.object(
+                backend_process.signal, "pidfd_send_signal", create=True
+            ) as send,
+        ):
+            backend_process.stop(self.pid_file, [self.backend])
+        send.assert_not_called()
+        self.assertFalse(self.pid_file.exists())
+
+    def test_reused_pid_of_same_executable_is_not_signaled(self):
+        with (
+            patch.object(
+                backend_process.os, "pidfd_open", return_value=42, create=True
+            ),
+            patch.object(
+                backend_process.os, "readlink", return_value=str(self.backend)
+            ),
+            patch.object(backend_process.os.path, "realpath", side_effect=os.fspath),
+            patch.object(backend_process, "_start_time", return_value="1000"),
+            patch.object(backend_process.os, "close"),
+            patch.object(
+                backend_process.signal, "pidfd_send_signal", create=True
+            ) as send,
+        ):
+            with self.assertRaises(RuntimeError):
+                backend_process.stop(self.pid_file, [self.backend])
+        send.assert_not_called()
+        self.assertTrue(self.pid_file.exists())
+
+    def test_legacy_backend_pid_requires_manual_stop(self):
+        self.pid_file.write_text("1234\n", encoding="utf-8")
+        with (
+            patch.object(
+                backend_process.os, "pidfd_open", return_value=42, create=True
+            ),
+            patch.object(
+                backend_process.os, "readlink", return_value=str(self.backend)
+            ),
+            patch.object(backend_process.os.path, "realpath", side_effect=os.fspath),
+            patch.object(backend_process.os, "close"),
+            patch.object(
+                backend_process.signal, "pidfd_send_signal", create=True
+            ) as send,
+        ):
+            with self.assertRaises(RuntimeError):
+                backend_process.stop(self.pid_file, [self.backend])
+        send.assert_not_called()
+        self.assertTrue(self.pid_file.exists())
+
+    def test_unresponsive_owned_backend_is_killed_using_same_pidfd(self):
+        poller = Mock()
+        poller.poll.side_effect = [[], [(42, 1)]]
+        with (
+            patch.object(
+                backend_process.os, "pidfd_open", return_value=42, create=True
+            ),
+            patch.object(
+                backend_process.os, "readlink", return_value=str(self.backend)
+            ),
+            patch.object(backend_process.os.path, "realpath", side_effect=os.fspath),
+            patch.object(backend_process, "_start_time", return_value="999"),
+            patch.object(backend_process.os, "close"),
+            patch.object(backend_process.select, "poll", return_value=poller),
+            patch.object(
+                backend_process.signal, "pidfd_send_signal", create=True
+            ) as send,
+        ):
+            backend_process.stop(self.pid_file, [self.backend])
+        self.assertEqual(
+            [call.args for call in send.call_args_list],
+            [(42, signal.SIGTERM), (42, signal.SIGKILL)],
+        )
+
+    def test_start_records_pid_and_kernel_start_time(self):
+        process = Mock(pid=1234)
+        with (
+            patch.object(
+                backend_process.os, "pidfd_open", return_value=42, create=True
+            ),
+            patch.object(backend_process.os, "close"),
+            patch.object(backend_process.signal, "pidfd_send_signal", create=True),
+            patch.object(backend_process.subprocess, "Popen", return_value=process),
+            patch.object(backend_process, "_start_time", return_value="999"),
+        ):
+            backend_process.start(
+                self.pid_file,
+                self.pid_file.parent / "backend.log",
+                self.backend,
+                Path("/token"),
+            )
+        self.assertEqual(self.pid_file.read_text(), "1234 999\n")
+
+
+@unittest.skipUnless(sys.platform == "linux", "Requires Linux pidfds")
+class LinuxBackendProcessTests(unittest.TestCase):
+    def setUp(self):
+        self.tempdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tempdir.cleanup)
+        self.pid_file = Path(self.tempdir.name) / "backend.pid"
+        self.process = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(60)"]
+        )
+        self.addCleanup(self._stop_process)
+
+    def _stop_process(self):
+        if self.process.poll() is None:
+            self.process.terminate()
+        self.process.wait(timeout=5)
+
+    def test_owned_process_is_stopped_via_pidfd(self):
+        started = backend_process._start_time(self.process.pid)
+        self.pid_file.write_text(f"{self.process.pid} {started}\n", encoding="ascii")
+
+        backend_process.stop(self.pid_file, [Path(sys.executable)])
+
+        self.assertEqual(self.process.wait(timeout=5), -signal.SIGTERM)
+        self.assertFalse(self.pid_file.exists())
+
+    def test_mismatched_start_time_does_not_stop_process(self):
+        started = int(backend_process._start_time(self.process.pid)) + 1
+        self.pid_file.write_text(f"{self.process.pid} {started}\n", encoding="ascii")
+
+        with self.assertRaises(RuntimeError):
+            backend_process.stop(self.pid_file, [Path(sys.executable)])
+
+        self.assertIsNone(self.process.poll())
+        self.assertTrue(self.pid_file.exists())
 
 
 class SmartFilterServiceTests(unittest.TestCase):
@@ -27,6 +244,7 @@ class SmartFilterServiceTests(unittest.TestCase):
             | stat.S_IXGRP
             | stat.S_IXOTH
         )
+        shutil.copyfile(ROOT / "backend_process.py", self.root / "backend_process.py")
         self.backend = (
             self.root / "native" / "build-current" / "decky_ear_tuner_backend"
         )
@@ -36,7 +254,12 @@ class SmartFilterServiceTests(unittest.TestCase):
             '#!/bin/bash\nprintf \'backend development %s\\n\' "$*" >> "$FAKE_COMMAND_LOG"\n',
         )
         self.release_backend = (
-            self.root / "native" / "build" / "decky_ear_tuner_backend"
+            self.root
+            / "shared"
+            / "ear-tuner"
+            / "native"
+            / "build"
+            / "decky_ear_tuner_backend"
         )
         self.bin = self.root / "bin"
         self.bin.mkdir()
@@ -52,9 +275,18 @@ class SmartFilterServiceTests(unittest.TestCase):
                 "FAKE_COMMAND_LOG": str(self.command_log),
             }
         )
-        helper = self.root / "src" / "ear_tuner" / "control_credentials.py"
+        helper = (
+            self.root
+            / "shared"
+            / "ear-tuner"
+            / "src"
+            / "ear_tuner"
+            / "control_credentials.py"
+        )
         helper.parent.mkdir(parents=True)
-        shutil.copyfile(ROOT / "src/ear_tuner/control_credentials.py", helper)
+        shutil.copyfile(
+            ROOT / "shared/ear-tuner/src/ear_tuner/control_credentials.py", helper
+        )
         self._write_fake_commands()
 
     def tearDown(self):
@@ -68,6 +300,17 @@ class SmartFilterServiceTests(unittest.TestCase):
         self._write_executable(
             self.bin / "python3",
             "#!/bin/bash\n"
+            'if [[ "$1" == *backend_process.py ]]; then\n'
+            '    printf \'process %s\\n\' "$2" >> "$FAKE_COMMAND_LOG"\n'
+            '    if [[ "${FAKE_PROCESS_STATUS:-0}" != 0 ]]; then exit "$FAKE_PROCESS_STATUS"; fi\n'
+            '    if [[ "$2" == start ]]; then\n'
+            '        "$5" --control-token-file "$6" > "$4" 2>&1 &\n'
+            '        printf "%s 999\\n" "$!" > "$3"\n'
+            "    fi\n"
+            '    if [[ "$2" == stop ]]; then rm -f "$3"; fi\n'
+            '    if [[ "$2" == status ]]; then cut -d " " -f 1 "$3"; fi\n'
+            "    exit 0\n"
+            "fi\n"
             f'if [[ "$2" != request ]]; then exec "{sys.executable}" "$@"; fi\n'
             "shift 2\n"
             'printf \'control-request %s\\n\' "$*" >> "$FAKE_COMMAND_LOG"\n'
@@ -83,10 +326,6 @@ class SmartFilterServiceTests(unittest.TestCase):
             "    /usr/bin/sleep 0.01\n"
             "done\n"
             "exit 1\n",
-        )
-        self._write_executable(
-            self.bin / "pkill",
-            '#!/bin/bash\nprintf \'pkill %s\\n\' "$*" >> "$FAKE_COMMAND_LOG"\nexit 0\n',
         )
         self._write_executable(
             self.bin / "pw-cli",
@@ -163,9 +402,16 @@ class SmartFilterServiceTests(unittest.TestCase):
         self.assertFalse((self.runtime / "ear-tuner-backend.pid").exists())
 
     def test_start_uses_packaged_credentials_helper_when_source_is_excluded(self):
-        source = self.root / "src" / "ear_tuner" / "control_credentials.py"
-        packaged = self.root / "ear_tuner" / "control_credentials.py"
-        packaged.parent.mkdir()
+        source = (
+            self.root
+            / "shared"
+            / "ear-tuner"
+            / "src"
+            / "ear_tuner"
+            / "control_credentials.py"
+        )
+        packaged = self.root / "py_modules" / "ear_tuner" / "control_credentials.py"
+        packaged.parent.mkdir(parents=True)
         source.rename(packaged)
 
         completed = self._run_service("start")
@@ -173,6 +419,38 @@ class SmartFilterServiceTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertTrue((self.runtime / "ear-tuner" / "control.token").exists())
         self.assertIn("Ear Tuner started", completed.stdout)
+
+    def test_store_layout_starts_packaged_backend_and_helper(self):
+        (self.root / "main.py").touch()
+        packaged_script = self.root / "bin" / "service.sh"
+        self.service_script.rename(packaged_script)
+        self.service_script = packaged_script
+        (self.root / "backend_process.py").rename(
+            self.root / "bin" / "backend_process.py"
+        )
+        packaged_backend = self.root / "bin" / "decky_ear_tuner_backend"
+        self.backend.rename(packaged_backend)
+        packaged_script.chmod(0o644)
+        packaged_backend.chmod(0o644)
+        source = (
+            self.root
+            / "shared"
+            / "ear-tuner"
+            / "src"
+            / "ear_tuner"
+            / "control_credentials.py"
+        )
+        packaged = self.root / "py_modules" / "ear_tuner" / "control_credentials.py"
+        packaged.parent.mkdir(parents=True)
+        source.rename(packaged)
+
+        completed = self._run_service("start")
+
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertIn("Ear Tuner started", completed.stdout)
+        self.assertIn("backend development", self._commands())
+        self.assertTrue((self.runtime / "ear-tuner" / "control.token").exists())
+        self.assertTrue(os.access(packaged_backend, os.X_OK))
 
     def test_start_leaves_output_selection_to_wireplumber(self):
         completed = self._run_service("start")
@@ -216,7 +494,7 @@ class SmartFilterServiceTests(unittest.TestCase):
         completed = self._run_service("start")
 
         self.assertEqual(completed.returncode, 0, completed.stderr)
-        self.assertIn(f"pkill -TERM -f ^{self.backend}( |$)", self._commands())
+        self.assertIn("process stop", self._commands())
 
     def test_start_failure_removes_pid_file_and_stops_backend(self):
         completed = self._run_service("start", FAKE_CURL_STATUS="1")
@@ -224,7 +502,7 @@ class SmartFilterServiceTests(unittest.TestCase):
         self.assertNotEqual(completed.returncode, 0)
         self.assertIn("Backend not ready", completed.stderr)
         self.assertFalse((self.runtime / "ear-tuner-backend.pid").exists())
-        self.assertIn(f"pkill -TERM -f ^{self.backend}( |$)", self._commands())
+        self.assertIn("process stop", self._commands())
 
     def test_stop_terminates_backend_and_removes_pid_file(self):
         pid_file = self.runtime / "ear-tuner-backend.pid"
@@ -235,8 +513,7 @@ class SmartFilterServiceTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertFalse(pid_file.exists())
         commands = self._commands()
-        self.assertIn(f"pkill -TERM -f ^{self.backend}( |$)", commands)
-        self.assertIn(f"pkill -KILL -f ^{self.backend}( |$)", commands)
+        self.assertIn("process stop", commands)
 
     def test_uninstall_uses_the_stop_lifecycle(self):
         policy_file = (
@@ -252,14 +529,14 @@ class SmartFilterServiceTests(unittest.TestCase):
 
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertIn("Ear Tuner stopped", completed.stdout)
-        self.assertIn(f"pkill -TERM -f ^{self.backend}( |$)", self._commands())
+        self.assertIn("process stop", self._commands())
         self.assertFalse(policy_file.exists())
         self.assertIn(
             "systemctl --user restart pipewire-pulse.service", self._commands()
         )
 
     def test_status_reports_stopped_without_pid_file(self):
-        completed = self._run_service("status")
+        completed = self._run_service("status", FAKE_PROCESS_STATUS="1")
 
         self.assertEqual(completed.returncode, 0)
         self.assertIn("backend  : stopped", completed.stdout)
@@ -269,7 +546,7 @@ class SmartFilterServiceTests(unittest.TestCase):
             "999999\n", encoding="utf-8"
         )
 
-        completed = self._run_service("status")
+        completed = self._run_service("status", FAKE_PROCESS_STATUS="1")
 
         self.assertEqual(completed.returncode, 0)
         self.assertIn("stale pid file", completed.stdout)
@@ -321,9 +598,15 @@ class SmartFilterServiceTests(unittest.TestCase):
 
         self.assertEqual(completed.returncode, 0, completed.stderr)
         commands = self._commands()
-        self.assertIn(f"flatpak-spawn --host cat {pid_file}", commands)
-        self.assertIn(f"flatpak-spawn --host rm -f {pid_file}", commands)
+        self.assertIn("flatpak-spawn --host python3", commands)
+        self.assertIn("process stop", commands)
         self.assertFalse(pid_file.exists())
+
+    def test_start_aborts_if_owned_backend_cannot_be_stopped(self):
+        completed = self._run_service("start", FAKE_PROCESS_STATUS="2")
+
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertNotIn("backend development", self._commands())
 
     def test_unknown_command_returns_usage_error(self):
         completed = self._run_service("watch-route")

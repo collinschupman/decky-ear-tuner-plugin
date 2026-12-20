@@ -13,7 +13,7 @@ export default defineConfig({
     },
     restoreMocks: true,
     coverage: {
-      include: ['src/frontend/decky/app.tsx'],
+      include: ['shared/ear-tuner/src/frontend/decky/app.tsx'],
       provider: 'v8',
       reporter: ['text'],
     },

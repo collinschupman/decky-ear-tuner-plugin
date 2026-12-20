@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          submodules: recursive
 
       - name: Install realtime toolchain and native dependencies
         run: >-
@@ -37,12 +39,14 @@ jobs:
         run: ctest --test-dir native/build-current/rtsan --output-on-failure
 
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 20
 
     steps:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          submodules: recursive
 
       - name: Set up pnpm
         uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
@@ -63,8 +67,29 @@ jobs:
 
       - name: Install native dependencies
         run: >-
-          sudo apt-get update && sudo apt-get install -y libpipewire-0.3-dev
-          pkg-config
+          sudo apt-get update && sudo apt-get install -y clang
+          libpipewire-0.3-dev pkg-config pipewire pipewire-bin
+
+      - name: Install compatible PipeWire SDK
+        run: |
+          sdk="${RUNNER_TEMP}/pipewire-sdk"
+          downloads="${RUNNER_TEMP}/pipewire-packages"
+          mkdir -p "${sdk}" "${downloads}"
+          cd "${downloads}"
+          base="https://deb.debian.org/debian/pool/main/p/pipewire"
+          for package in libpipewire-0.3-0 libpipewire-0.3-dev libspa-0.2-dev; do
+            curl --fail --location --show-error --remote-name \
+              "${base}/${package}_0.3.65-3+deb12u1_amd64.deb"
+          done
+          sha256sum --check <<'CHECKSUMS'
+          0e7efe124beb112cde106b14c5c7b95ef890444b9604503e142f9f1bf8d4112d  libpipewire-0.3-0_0.3.65-3+deb12u1_amd64.deb
+          5dd9a75ea9d09791b38672b338a57a1b216727c94dcbb78b15a12ab411e99ff5  libpipewire-0.3-dev_0.3.65-3+deb12u1_amd64.deb
+          22350821fe3abe1748240b5f45b5797cbcff6a6a9e4ff0dc4d3ac4d866c34894  libspa-0.2-dev_0.3.65-3+deb12u1_amd64.deb
+          CHECKSUMS
+          for package in ./*.deb; do dpkg-deb --extract "${package}" "${sdk}"; done
+          echo "PKG_CONFIG_SYSROOT_DIR=${sdk}" >> "${GITHUB_ENV}"
+          echo "PKG_CONFIG_LIBDIR=${sdk}/usr/lib/x86_64-linux-gnu/pkgconfig" >> "${GITHUB_ENV}"
+          echo "LD_LIBRARY_PATH=${sdk}/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH}" >> "${GITHUB_ENV}"
 
       - name: Install project dependencies
         run: |
@@ -75,7 +100,9 @@ jobs:
         run: pnpm run format:check
 
       - name: Run Python tests
-        run: python -m unittest discover -s src/tests -t src -v
+        run:
+          PYTHONPATH=shared/ear-tuner/src python -m unittest discover -s
+          src/tests -t src -v
 
       - name: Run frontend tests
         run: pnpm test
@@ -85,3 +112,35 @@ jobs:
 
       - name: Build, test, and inspect release archive
         run: pnpm run package:decky
+        env:
+          CXX: clang++
+
+      - name: Check native glibc baseline
+        run: |
+          required="$(readelf --version-info native/build-current/package/decky_ear_tuner_backend |
+            grep -oE 'GLIBC_[0-9]+(\.[0-9]+)+' | sort -Vu | tail -n 1)"
+          echo "Required glibc: ${required}"
+          if [[ -z "${required}" ]] ||
+            [[ "$(printf '%s\n' "${required}" GLIBC_2.35 | sort -V | tail -n 1)" != "GLIBC_2.35" ]]; then
+            echo "Backend requires glibc newer than 2.35" >&2
+            exit 1
+          fi
+          if readelf --dynamic native/build-current/package/decky_ear_tuner_backend |
+            grep -Eq '\((RPATH|RUNPATH)\)'; then
+            echo "Backend contains a build-time library search path" >&2
+            exit 1
+          fi
+
+      - name: Upload Deck testing package
+        if:
+          github.event_name == 'push' && startsWith(github.ref,
+          'refs/heads/deck-testing')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ear-tuner-deck-test-${{ github.sha }}
+          path: |
+            release/ear-tuner-*.tar.gz
+            release/ear-tuner-*.tar.gz.sha256
+            release/install-beta.sh
+          if-no-files-found: error
+          retention-days: 7

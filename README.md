@@ -4,6 +4,10 @@ Ear Tuner is a Decky Loader plugin designed to make sounds easier to hear in
 games, voice chat, and media. Choose an audio focus and adjustment strength,
 using the same settings for both ears or tuning each ear separately.
 
+The
+[cross-platform Ear Tuner repository](https://github.com/collinschupman/ear-tuner)
+contains the shared source and experimental desktop hosts.
+
 **Ear Tuner is intended for use only with stereo headphones.**
 
 Ear Tuner does not use an audiogram or calibrated sound levels. Its profiles are
@@ -71,12 +75,6 @@ output normally.
 Turn Ear Tuner off when switching from stereo headphones to speakers or another
 output.
 
-## Windows desktop preview
-
-Experimental standalone Windows support using VB-CABLE and WASAPI is available
-from source; see the [Windows desktop guide](docs/WINDOWS.md). It is separate
-from the submitted Decky release and still needs live Windows audio acceptance.
-
 ## I'd love your feedback
 
 Tell me how Ear Tuner works for you: what helps, what doesn't, what feels
@@ -91,10 +89,6 @@ or [email me](mailto:collinschupman@gmail.com). For a problem, include your
 headphones, settings, and what happened if you can.
 
 ## For developers
-
-Experimental standalone macOS support using Core Audio process taps is described
-in the [macOS desktop guide](docs/MACOS.md). It is not part of the submitted
-Decky release or a signed desktop distribution.
 
 See the [developer guide](docs/DEVELOPERS.md) to build, test, and extend the
 plugin.

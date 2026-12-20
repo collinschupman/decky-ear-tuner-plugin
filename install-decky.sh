@@ -216,14 +216,15 @@ if [[ "${LINK_ONLY}" == false ]]; then
     echo "==> Installing frontend dependencies"
     corepack pnpm install --frozen-lockfile
 
-    echo "==> Type-checking and building Decky plugin"
-    corepack pnpm run typecheck
-    corepack pnpm run build:decky
-
     echo "==> Building and testing native backend"
     cmake -S native -B "${BUILD_DIR}" -DCMAKE_BUILD_TYPE=Release
+    cmake --build "${BUILD_DIR}" --target decky_ear_tuner_backend -j"$(nproc)"
     cmake --build "${BUILD_DIR}" -j"$(nproc)"
     ctest --test-dir "${BUILD_DIR}" --output-on-failure
+
+    echo "==> Type-checking and building Decky plugin"
+    corepack pnpm run typecheck
+    EAR_TUNER_BACKEND_BIN="${BACKEND_BIN}" corepack pnpm run build:decky
 fi
 
 [[ -f dist/index.js ]] || {
@@ -238,7 +239,7 @@ DECKY_SAMPLE="$(find dist/assets -maxdepth 1 -type f \
     echo "Run ./install-decky.sh without --link-only to rebuild it." >&2
     exit 1
 }
-[[ -x "${BACKEND_BIN}" || -x native/build/decky_ear_tuner_backend ]] || {
+[[ -x "${BACKEND_BIN}" ]] || {
     echo "ERROR: Native backend is missing. Run ./install-decky.sh without " \
         "--link-only." >&2
     exit 1

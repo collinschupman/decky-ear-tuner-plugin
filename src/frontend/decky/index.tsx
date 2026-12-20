@@ -20,9 +20,9 @@ import {
   configureDeckyPersistence,
   DeckyPluginContent,
   stopAuditionSample,
-} from './app'
-import type { EarTunerSettings } from './app'
-import styles from './styles.css'
+} from '../../../shared/ear-tuner/src/frontend/decky/app'
+import type { EarTunerSettings } from '../../../shared/ear-tuner/src/frontend/decky/app'
+import styles from '../../../shared/ear-tuner/src/frontend/decky/styles.css'
 
 const deckyUi = {
   ButtonItem,

@@ -24,7 +24,7 @@ command -v tar > /dev/null 2>&1 || {
 cd "${SCRIPT_DIR}"
 VERSION="$(node -p "require('./package.json').version")"
 VALIDATION_BUILD_DIR="${SCRIPT_DIR}/native/build-current/package"
-BACKEND_BIN="${SCRIPT_DIR}/native/build/decky_ear_tuner_backend"
+BACKEND_BIN="${VALIDATION_BUILD_DIR}/decky_ear_tuner_backend"
 DECKY_API_DIR="$(dirname "$(node -p "require.resolve('@decky/api/package.json')")")"
 DECKY_UI_DIR="$(dirname "$(node -p "require.resolve('@decky/ui/package.json')")")"
 STAGE_DIR="$(mktemp -d)"
@@ -36,11 +36,12 @@ cmp -s "${DECKY_API_DIR}/LICENSE" "${DECKY_UI_DIR}/LICENSE" || {
 }
 
 pnpm run typecheck
-pnpm run build:decky
-cmake -S native -B "${VALIDATION_BUILD_DIR}" -DCMAKE_BUILD_TYPE=Release
+cmake -S native -B "${VALIDATION_BUILD_DIR}" -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_SKIP_RPATH=ON
 cmake --build "${VALIDATION_BUILD_DIR}" --target decky_ear_tuner_backend --parallel
 cmake --build "${VALIDATION_BUILD_DIR}" --parallel
 ctest --test-dir "${VALIDATION_BUILD_DIR}" --output-on-failure
+EAR_TUNER_BACKEND_BIN="${BACKEND_BIN}" pnpm run build:decky
 
 [[ -f dist/index.js ]] || {
     echo "ERROR: Decky bundle was not created at dist/index.js." >&2
@@ -51,29 +52,30 @@ ctest --test-dir "${VALIDATION_BUILD_DIR}" --output-on-failure
     exit 1
 }
 [[ -x "${BACKEND_BIN}" ]] || {
-    echo "ERROR: Reviewed native backend was not found at ${BACKEND_BIN}." >&2
+    echo "ERROR: Built native backend was not found at ${BACKEND_BIN}." >&2
     exit 1
 }
 
-mkdir -p "${STAGE_DIR}/dist/assets" "${STAGE_DIR}/licenses" "${STAGE_DIR}/native/build"
-cp LICENSE package.json plugin.json main.py service.sh "${STAGE_DIR}/"
+mkdir -p "${STAGE_DIR}/dist/assets" "${STAGE_DIR}/licenses" "${STAGE_DIR}/bin"
+cp LICENSE package.json plugin.json main.py "${STAGE_DIR}/"
 cp docs/THIRD_PARTY_NOTICES.md "${STAGE_DIR}/"
 cp "${DECKY_API_DIR}/LICENSE" "${STAGE_DIR}/licenses/LGPL-2.1.txt"
-cp -R ear_tuner "${STAGE_DIR}/"
-find "${STAGE_DIR}/ear_tuner" -type d -name "__pycache__" -prune -exec rm -rf {} +
-cp dist/index.js "${STAGE_DIR}/dist/"
-cp -R dist/assets/. "${STAGE_DIR}/dist/assets/"
-cp "${BACKEND_BIN}" "${STAGE_DIR}/native/build/"
-chmod +x "${STAGE_DIR}/service.sh" "${STAGE_DIR}/native/build/decky_ear_tuner_backend"
+cp -R py_modules "${STAGE_DIR}/"
+find "${STAGE_DIR}/py_modules" -type d -name "__pycache__" -prune -exec rm -rf {} +
+cp -R dist/. "${STAGE_DIR}/dist/"
+cp service.sh "${STAGE_DIR}/bin/"
+cp backend_process.py "${STAGE_DIR}/bin/"
+cp "${BACKEND_BIN}" "${STAGE_DIR}/bin/"
+chmod +x "${STAGE_DIR}/bin/service.sh" "${STAGE_DIR}/bin/decky_ear_tuner_backend"
 
 mkdir -p "${OUTPUT_DIR}"
 PACKAGE_PATH="${OUTPUT_DIR}/ear-tuner-${VERSION}.tar.gz"
-tar -C "${STAGE_DIR}" -czf "${PACKAGE_PATH}" .
+tar --owner=0 --group=0 --numeric-owner -C "${STAGE_DIR}" -czf "${PACKAGE_PATH}" .
 tar -tzf "${PACKAGE_PATH}" | grep -Fx './package.json' > /dev/null || {
     echo "ERROR: Archive is missing the ES module package metadata." >&2
     exit 1
 }
-tar -tzf "${PACKAGE_PATH}" | grep -Fx './ear_tuner/application_service.py' > /dev/null || {
+tar -tzf "${PACKAGE_PATH}" | grep -Fx './py_modules/ear_tuner/application_service.py' > /dev/null || {
     echo "ERROR: Archive is missing the Ear Tuner application package." >&2
     exit 1
 }

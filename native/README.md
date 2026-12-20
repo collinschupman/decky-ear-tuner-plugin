@@ -5,8 +5,9 @@ covers the DSP, PipeWire runtime, diagnostics, and advanced testing. For general
 project setup, start with the [developer guide](../docs/DEVELOPERS.md).
 
 Run the commands below from the repository root. Native implementation and tests
-live in `src/native/`, reusable DSP lives in `src/dsp/`, and
-`native/CMakeLists.txt` remains the build entrypoint.
+live in `shared/ear-tuner/src/native/`, reusable DSP lives in
+`shared/ear-tuner/src/dsp/`, and `native/CMakeLists.txt` remains the build
+entrypoint.
 
 The production Linux backend is a paired PipeWire `pw_stream` smart filter with
 planar left/right audio. PipeWire invokes its DSP callbacks in the graph's
@@ -44,8 +45,8 @@ ctest --test-dir native/build-current --output-on-failure
 Audio callbacks must not allocate or free heap memory, lock mutexes, or perform
 blocking I/O. The optional
 [RealtimeSanitizer](https://clang.llvm.org/docs/RealtimeSanitizer.html) build
-checks the DSP entrypoint and platform audio callbacks (PipeWire on Linux and
-Core Audio on macOS), including calls made underneath them.
+checks the DSP entrypoint and PipeWire audio callbacks, including calls made
+underneath them.
 
 Use a Clang toolchain with `-fsanitize=realtime` support and the matching
 compiler-rt runtime. Linux CI uses Clang 21. Configuration fails if the
@@ -70,7 +71,7 @@ To check the actual callbacks, run the instrumented backend on a Linux host with
 a live PipeWire session:
 
 ```bash
-token_file="$(python3 src/ear_tuner/control_credentials.py ensure)" &&
+token_file="$(python3 shared/ear-tuner/src/ear_tuner/control_credentials.py ensure)" &&
   target_node="$(pactl get-default-sink)" &&
   EAR_TUNER_TARGET_NODE="$target_node" \
     ./native/build-current/rtsan/decky_ear_tuner_backend \
@@ -156,31 +157,34 @@ bash service.sh stop
 All native endpoints require a per-login bearer credential. `service.sh`
 provisions it in
 `${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/ear-tuner/control.token` with mode
-`0600` inside a user-owned `0700` directory. Missing or insecure credentials
-fail closed; authenticated responses identify the protocol so an old,
-unauthenticated executable cannot pass readiness checks. Credentials stay out of
-URLs, process arguments, browser storage, logs, and release archives. This
-protects against websites and other users, not malicious code already running as
-the same user. Requests with an `Origin` header are rejected and no cross-origin
-access is enabled.
+`0600` inside a user-owned `0700` directory. HTTP requests travel over
+`control.sock` in that directory, not TCP port 19285. The helper retains the
+loopback URL syntax below to select the request path; it does not connect to
+that TCP address. Missing or insecure credentials fail closed; authenticated
+responses identify the protocol so an old, unauthenticated executable cannot
+pass readiness checks. Credentials stay out of URLs, process arguments, browser
+storage, logs, and release archives. This protects against websites and other
+users, not malicious code already running as the same user. Requests with an
+`Origin` header are rejected and no cross-origin access is enabled.
 
 Use the shared helper rather than putting the credential in a curl argument.
 From a checkout, the control endpoint is:
 
 ```bash
-python3 src/ear_tuner/control_credentials.py request \
+python3 shared/ear-tuner/src/ear_tuner/control_credentials.py request \
   "http://127.0.0.1:19285/api/v1/control?left=-3&right=1"
 ```
 
 Runtime audio diagnostics are available without changing controls:
 
 ```bash
-python3 src/ear_tuner/control_credentials.py request \
+python3 shared/ear-tuner/src/ear_tuner/control_credentials.py request \
   "http://127.0.0.1:19285/api/v1/diagnostics"
 bash service.sh status
 ```
 
-In a packaged installation, use `ear_tuner/control_credentials.py` instead.
+In a packaged installation, use `py_modules/ear_tuner/control_credentials.py`
+and `bin/service.sh` instead.
 
 The JSON reports ingress and output callback counts, lifetime maximum callback
 times in nanoseconds, callback deadline misses, and ring-buffer underruns and
@@ -206,7 +210,8 @@ performance guarantee across games, devices, or PipeWire quantum settings.
 
 The control contract is versioned independently from the plugin release. New
 callers use `/api/v1/control`; the original root endpoint remains as a temporary
-compatibility alias. Unknown API versions are rejected.
+compatibility alias. Unknown API versions and malformed or non-finite numeric
+parameters are rejected without applying the request.
 
 The control server accepts fragmented headers within a 4 KiB request limit. Each
 accepted connection has a 500 ms total read/write deadline so an idle client
