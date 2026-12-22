@@ -20,6 +20,12 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-dev.txt
 ```
 
+Use `pnpm run typecheck` for TypeScript 7. The `typescript` alias keeps the
+TypeScript 6 API available to tooling. The scoped CommonJS plugin override
+removes the old `glob` dependency chain from Decky's Rollup preset. Recheck it
+when updating `@decky/rollup`. Validate pnpm's generated lockfile with
+`pnpm install --frozen-lockfile`, not Prettier.
+
 Start the UI and its local Python API:
 
 ```bash
