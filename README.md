@@ -15,11 +15,13 @@ user-controlled starting points, not clinical fittings.
 
 ## For Steam Deck and Steam Machine users
 
-**There is no downloadable release yet.** When a beta release is available,
-download it from
-[GitHub Releases](https://github.com/collinschupman/decky-ear-tuner-plugin/releases)
-and follow the installation instructions included with that release. If you need
-help installing it, [email me](mailto:collinschupman@gmail.com).
+[Download Ear Tuner 0.1.0 beta 2](https://github.com/collinschupman/decky-ear-tuner-plugin/releases/tag/v0.1.0-beta.2).
+With Decky Loader installed, download `ear-tuner.zip` and leave it zipped. In
+Decky Settings, enable **Developer mode** under **General**, then choose
+**Developer → Install Plugin from ZIP File** and select the downloaded ZIP.
+
+The release page also includes checksums and an alternative Desktop Mode
+installer. If you need help, [email me](mailto:collinschupman@gmail.com).
 
 Ear Tuner is not yet available in the Decky Plugin Store.
 
