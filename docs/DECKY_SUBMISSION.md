@@ -26,9 +26,9 @@ Preview channel before acceptance.
 1. Verify CI passes for the candidate commit and perform a local Game Mode smoke
    test.
 2. Confirm the repository and the preview URL in `plugin.json` are public.
-3. Fork the Decky Plugin Database, add this repository under `plugins/` as a
-   submodule pinned to the candidate commit, and open a plugin-addition pull
-   request.
+3. Use the existing
+   [store submission](https://github.com/SteamDeckHomebrew/decky-plugin-database/pull/1175).
+   Pin the tested plugin commit, not the shared source commit.
 4. Complete the backend declarations above. Leave Decky's third-party testing
    checkbox unchecked until a tester comments on the pull request.
 5. During review, address reviewer feedback and any functionality-breaking
@@ -46,7 +46,7 @@ pnpm install --frozen-lockfile
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-dev.txt
 pnpm run format:check
-.venv/bin/python -m unittest discover -s src/tests -t src -v
+PYTHONPATH=shared/ear-tuner/src .venv/bin/python -m unittest discover -s src/tests -t src -v
 pnpm test
 pnpm run build
 pnpm run package:decky

@@ -1,5 +1,8 @@
 # Ear Tuner
 
+[![CI](https://github.com/collinschupman/decky-ear-tuner-plugin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/collinschupman/decky-ear-tuner-plugin/actions/workflows/ci.yml)
+[![Beta 2](https://img.shields.io/badge/prerelease-v0.1.0--beta.2-blue)](https://github.com/collinschupman/decky-ear-tuner-plugin/releases/tag/v0.1.0-beta.2)
+
 Ear Tuner is a Decky Loader plugin designed to make sounds easier to hear in
 games, voice chat, and media. Choose an audio focus and adjustment strength,
 using the same settings for both ears or tuning each ear separately.

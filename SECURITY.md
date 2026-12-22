@@ -2,15 +2,15 @@
 
 ## Supported versions
 
-Ear Tuner has no published release yet. Security fixes currently target `main`.
-When releases are published, this policy will identify the supported versions.
-Passing automated checks does not establish Steam Deck release readiness.
+Security fixes target `main`. The current prerelease is
+[v0.1.0-beta.2](https://github.com/collinschupman/decky-ear-tuner-plugin/releases/tag/v0.1.0-beta.2).
+If you are using beta 1, upgrade to beta 2 for authenticated local controls and
+updated backend process management.
 
 ## Reporting a vulnerability
 
-Please do not report vulnerabilities in public issues or discussions. Use
-[GitHub private vulnerability reporting](https://github.com/collinschupman/decky-ear-tuner-plugin/security/advisories/new).
-If that option is unavailable, email the maintainer at
+Please do not report vulnerabilities in public issues or discussions. Email the
+maintainer privately at
 [collinschupman@gmail.com](mailto:collinschupman@gmail.com).
 
 Include the affected commit or version, reproduction steps, and potential

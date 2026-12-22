@@ -8,7 +8,7 @@ body:
     attributes:
       value: |
         Thanks for reporting a problem. Do not include recordings or personal information.
-        For security vulnerabilities, use private reporting instead of a public issue: https://github.com/collinschupman/decky-ear-tuner-plugin/security/advisories/new
+        For security concerns, follow the [private reporting instructions](https://github.com/collinschupman/decky-ear-tuner-plugin/blob/main/SECURITY.md) instead.
   - type: textarea
     id: problem
     attributes:

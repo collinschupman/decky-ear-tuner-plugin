@@ -106,10 +106,10 @@ the PipeWire development package is available.
 
 The Decky UI and compiled native runtime ship with the plugin. The reviewed
 store-build backend is supplied by the pinned `ear-tuner` submodule because the
-Deckbrew frontend builder does not provide PipeWire development libraries. Its
-current binary is not yet validated against the pinned source; see the release
-checklist. The Python application package ships with the plugin; frontend
-source, C++ source, tests, and development tooling do not ship in the production
+Deckbrew frontend builder does not provide PipeWire development libraries. See
+the [release checklist](RELEASE_CHECKLIST.md) for build and verification
+details. The Python application package ships with the plugin; frontend source,
+C++ source, tests, and development tooling do not ship in the production
 archive.
 
 A production archive contains:
@@ -141,11 +141,9 @@ The standard frontend/store build stages shared Python modules in
 Decky CLI includes in its archive. The separate release-archive script packages
 its freshly built backend instead of the tracked executable. Cached bytecode and
 runtime credentials are not staged. The development installer builds the native
-backend before staging it; the standard store build still uses the tracked,
-unverified binary until it is replaced and validated. The root Python entrypoint
-supports both layouts. The service prefers the development executable under
-`native/build-current/` when present and otherwise uses the packaged or release
-executable.
+backend before staging it. The root Python entrypoint supports both layouts. The
+service prefers the development executable under `native/build-current/` when
+present and otherwise uses the packaged or release executable.
 
 The service records the backend PID and Linux process start time. Its process
 helper verifies both the executable and start time and signals through a pidfd,

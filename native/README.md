@@ -127,13 +127,10 @@ runtime executable are enabled only on Linux when PipeWire development files are
 available. The POSIX HTTP transport is isolated from the core so another
 platform can provide its own transport or runtime adapter.
 
-The tracked submission-feedback executable was cross-built with Zig 0.17.1 for
-`x86_64-linux-gnu.2.34`, using Debian 12 PipeWire 0.3.65 development files. It
-is a stripped PIE with RELRO, immediate binding, and a nonexecutable stack; it
-requires glibc 2.34 or newer. This build includes the LLVM C++ runtime rather
-than linking system libstdc++; see the
-[third-party notices](../docs/THIRD_PARTY_NOTICES.md). Cross-compilation and
-host-side tests do not replace Linux packaging and live SteamOS validation.
+The beta 2 store executable was built on x86-64 Linux with Clang and the Debian
+12 PipeWire 0.3.65 SDK. It links the system C++ runtime. See the
+[third-party notices](../docs/THIRD_PARTY_NOTICES.md) and the
+[release checklist](../docs/RELEASE_CHECKLIST.md) for details.
 
 Use the repository service script rather than launching the filter alone. The
 script starts the backend without changing the default output. The backend
