@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import sys
+import time
 
 script_directory = os.path.dirname(os.path.abspath(__file__))
 source_directory = os.path.join(script_directory, "shared", "ear-tuner", "src")
@@ -18,6 +19,7 @@ from ear_tuner.backend_client import BackendClient  # noqa: E402
 from ear_tuner.service import AudioRoutingScriptAdapter  # noqa: E402
 from ear_tuner.settings import (  # noqa: E402
     EarTunerSettings,
+    normalize_ear_tuner,
 )
 from ear_tuner.settings import (  # noqa: E402
     SettingsManager as FallbackSettingsManager,
@@ -108,17 +110,80 @@ settings.read()
 HTTP_PORT = 19285
 CONTROL_API_URL = f"http://127.0.0.1:{HTTP_PORT}/api/v1/control"
 HEALTH_CHECK_INTERVAL_SECONDS = 2
+IDLE_GRACE_SECONDS = 60
 
 
 audio_routing = AudioRoutingScriptAdapter(script_directory, decky.logger)
 backend_client = BackendClient(CONTROL_API_URL, decky.logger, authenticated=True)
 
 
+class DeckyCoordinator(EarTunerCoordinator):
+    """Run these transitions under the shared coordinator's lifecycle lock."""
+
+    _idle_deadline: float | None = None
+
+    async def _stop_idle_backend(self) -> None:
+        self._idle_deadline = time.monotonic()
+        if await self._audio_routing.execute("stop"):
+            self._current_output = None
+            self._idle_deadline = None
+            self._logger.info("Ear Tuner: audio engine idle")
+        else:
+            self._logger.warning("Ear Tuner: idle stop failed; will retry")
+
+    async def _restore(self) -> None:
+        self._idle_deadline = None
+        if (await self.get_ear_tuner())["enabled"]:
+            await super()._restore()
+        else:
+            # Clean up an owned process left by an interrupted plugin reload.
+            await self._stop_idle_backend()
+
+    async def _set_ear_tuner(self, value: dict[str, object]) -> bool:
+        requested = normalize_ear_tuner(value)
+        previous = await self.get_ear_tuner()
+        if previous["enabled"]:
+            if not await super()._set_ear_tuner(value):
+                return False
+            if not requested["enabled"]:
+                self._idle_deadline = time.monotonic() + IDLE_GRACE_SECONDS
+                self._logger.info("Ear Tuner: bypassed; idle shutdown scheduled")
+            return True
+
+        if not requested["enabled"]:
+            self._settings.setSetting("ear_tuner", requested)
+            return True
+
+        if self._idle_deadline is not None and await self._backend.apply_ear_tuner(
+            requested
+        ):
+            self._logger.info("Ear Tuner: resumed without restarting audio")
+        else:
+            if not await self._audio_routing.execute(
+                "start"
+            ) or not await self._backend.apply_ear_tuner(requested):
+                self._logger.warning("Ear Tuner: enable failed; keeping saved settings")
+                await self._stop_idle_backend()
+                return False
+            self._current_output = await self._audio_routing.current_output()
+        self._idle_deadline = None
+        self._settings.setSetting("ear_tuner", requested)
+        return True
+
+    async def _health_check(self) -> None:
+        if (await self.get_ear_tuner())["enabled"]:
+            await super()._health_check()
+        elif (
+            self._idle_deadline is not None and time.monotonic() >= self._idle_deadline
+        ):
+            await self._stop_idle_backend()
+
+
 class Plugin:
     def __init__(self):
         self._background_task: asyncio.Task | None = None
         self.stop_event = asyncio.Event()
-        self._ear_tuner_coordinator = EarTunerCoordinator(
+        self._ear_tuner_coordinator = DeckyCoordinator(
             settings,
             decky.logger,
             audio_routing,
@@ -140,6 +205,7 @@ class Plugin:
         return await self._ear_tuner_coordinator.stop()
 
     async def _unload(self):
+        started = time.monotonic()
         decky.logger.info("Ear Tuner: unloading")
         self.stop_event.set()
         if self._background_task:
@@ -148,7 +214,7 @@ class Plugin:
                 await self._background_task
         if not await self.stop():
             decky.logger.warning("Ear Tuner: backend cleanup failed during unload")
-        decky.logger.info("Ear Tuner: unloaded")
+        decky.logger.info("Ear Tuner: unloaded in %.3f s", time.monotonic() - started)
 
     async def _uninstall(self):
         decky.logger.info("Ear Tuner: uninstalling")

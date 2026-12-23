@@ -75,10 +75,17 @@ adapters compose the portable core with each host's audio and transport APIs.
    policy. The plugin watches the effective default sink and restarts the filter
    when that output changes, then reapplies the persisted DSP state. The native
    runtime exposes the versioned local HTTP control API.
-6. Disabling Ear Tuner ramps to the dry signal while keeping the smart filter
-   active. Disabling or reloading the Decky plugin, explicit stop, and uninstall
-   stop the backend, which removes its filter nodes without changing the
-   selected physical output.
+6. In the Decky lifecycle test build, disabling processing ramps to dry and
+   keeps the filter warm for 60 seconds. The next two-second health tick stops
+   it. Disabled edits save locally without extending that deadline. Re-enabling
+   reuses a responsive warm engine or starts a new one. Disabled startup cleans
+   up any owned leftover process without launching audio. Health checks only
+   recover audio while enabled. Plugin unload and uninstall skip the grace
+   period and stop the backend immediately.
+
+The process helper waits up to two seconds after SIGTERM and one more after
+SIGKILL. These waits leave room for cleanup but do not bound time spent waiting
+for an in-flight startup. The plugin logs elapsed unload time.
 
 Settings application, recovery, and explicit lifecycle operations are serialized
 on the coordinator's event loop. Stop and uninstall prevent later health polls

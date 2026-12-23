@@ -6,6 +6,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -216,6 +217,21 @@ class LinuxBackendProcessTests(unittest.TestCase):
 
         self.assertEqual(self.process.wait(timeout=5), -signal.SIGTERM)
         self.assertFalse(self.pid_file.exists())
+
+    def test_unresponsive_owned_process_leaves_time_for_plugin_unload(self):
+        started = backend_process._start_time(self.process.pid)
+        self.pid_file.write_text(f"{self.process.pid} {started}\n", encoding="ascii")
+        self.process.send_signal(signal.SIGSTOP)
+        try:
+            os.waitpid(self.process.pid, os.WUNTRACED)
+            before = time.monotonic()
+            backend_process.stop(self.pid_file, [Path(sys.executable)])
+            self.assertLess(time.monotonic() - before, 3)
+            self.assertEqual(self.process.wait(timeout=1), -signal.SIGKILL)
+            self.assertFalse(self.pid_file.exists())
+        finally:
+            if self.process.poll() is None:
+                self.process.kill()
 
     def test_mismatched_start_time_does_not_stop_process(self):
         started = int(backend_process._start_time(self.process.pid)) + 1

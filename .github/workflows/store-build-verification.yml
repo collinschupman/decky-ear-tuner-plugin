@@ -1,0 +1,143 @@
+name: Store build verification
+
+on:
+  push:
+    branches:
+      - deck-testing-lifecycle
+
+permissions:
+  contents: read
+
+jobs:
+  decky-cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the tested plugin commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          path: plugins/ear-tuner
+          submodules: recursive
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: 9.4.0
+
+      - name: Download Decky CLI
+        run: |
+          mkdir -p /tmp/decky-cli
+          curl --fail --location --show-error \
+            -o /tmp/decky-cli/decky \
+            https://github.com/SteamDeckHomebrew/cli/releases/download/0.0.7/decky-linux-x86_64
+          echo '0d0f8c127cd3dba12b75f771c786194ca9f4f771b4787ae24de8b1af45af4294  /tmp/decky-cli/decky' | sha256sum -c -
+          chmod +x /tmp/decky-cli/decky
+
+      - name: Build with Decky CLI
+        run: |
+          sudo /tmp/decky-cli/decky plugin build -b -o /tmp/output -s directory plugins/ear-tuner
+          sudo chown -R "$(id -u):$(id -g)" /tmp/output
+
+      - name: Inspect store archive
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import pathlib
+          import zipfile
+
+          archives = list(pathlib.Path("/tmp/output").glob("*.zip"))
+          if len(archives) != 1:
+              raise SystemExit(f"Expected one zip archive, found {len(archives)}")
+          expected = (
+              "package.json",
+              "plugin.json",
+              "main.py",
+              "LICENSE",
+              "py_modules/ear_tuner/application_service.py",
+              "py_modules/ear_tuner/control_credentials.py",
+              "bin/service.sh",
+              "bin/backend_process.py",
+              "bin/decky_ear_tuner_backend",
+              "dist/index.js",
+          )
+          with zipfile.ZipFile(archives[0]) as archive:
+              names = archive.namelist()
+              for suffix in expected:
+                  matches = [name for name in names if name.endswith("/" + suffix)]
+                  if len(matches) != 1:
+                      raise SystemExit(f"Expected one {suffix}, found {matches}")
+              sample = [name for name in names if "/dist/assets/" in name and name.endswith(".wav")]
+              if len(sample) != 1:
+                  raise SystemExit(f"Expected one listening sample, found {sample}")
+              backend_name = next(name for name in names if name.endswith("/bin/decky_ear_tuner_backend"))
+              packaged = hashlib.sha256(archive.read(backend_name)).hexdigest()
+          tracked = hashlib.sha256(pathlib.Path(
+              "plugins/ear-tuner/shared/ear-tuner/native/build/decky_ear_tuner_backend"
+          ).read_bytes()).hexdigest()
+          print(f"Packaged backend SHA-256: {packaged}")
+          print(f"Tracked backend SHA-256:  {tracked}")
+          if packaged != tracked:
+              raise SystemExit("Packaged backend differs from the tracked executable")
+          print(f"Verified {archives[0]}")
+          PY
+
+      - name: Exercise the extracted plugin on isolated PipeWire
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pipewire pipewire-bin
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          export DECKY_PLUGIN_SETTINGS_DIR="$XDG_RUNTIME_DIR/settings"
+          export DECKY_PLUGIN_LOG_DIR="$XDG_RUNTIME_DIR/logs"
+          unzip -q /tmp/output/*.zip -d "$XDG_RUNTIME_DIR/plugin"
+          cd "$XDG_RUNTIME_DIR/plugin/ear-tuner"
+          pipewire > "$XDG_RUNTIME_DIR/pipewire.log" 2>&1 &
+          daemon=$!
+          trap 'kill "$daemon"' EXIT
+          for i in {1..100}; do
+            if test -S "$XDG_RUNTIME_DIR/pipewire-0"; then break; fi
+            sleep 0.1
+          done
+          test -S "$XDG_RUNTIME_DIR/pipewire-0"
+          python3 - <<'PY'
+          import asyncio
+          import os
+          from pathlib import Path
+          import time
+          import main
+
+          async def exercise():
+              plugin = main.Plugin()
+              pid = Path(os.environ["XDG_RUNTIME_DIR"]) / "ear-tuner-backend.pid"
+              try:
+                  await plugin._main()
+                  assert not pid.exists()
+                  assert await plugin.set_ear_tuner({"enabled": True})
+                  original = pid.read_text()
+                  assert await plugin.set_ear_tuner({"enabled": False})
+                  assert await plugin.set_ear_tuner({"enabled": True})
+                  assert original == pid.read_text()
+                  assert await plugin.set_ear_tuner({"enabled": False})
+                  for _ in range(66):
+                      await asyncio.sleep(1)
+                      if not pid.exists():
+                          break
+                  assert not pid.exists(), "Backend still running after idle timeout"
+                  assert await plugin.set_ear_tuner({"enabled": True})
+                  assert pid.read_text() != original
+              finally:
+                  start = time.monotonic()
+                  await plugin._unload()
+                  assert time.monotonic() - start < 5, "Unload exceeded five seconds"
+                  assert not pid.exists()
+
+          asyncio.run(exercise())
+          PY
+
+      - name: Preserve store archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ear-tuner-lifecycle-${{ github.sha }}
+          path: /tmp/output/*.zip
+          if-no-files-found: error
+          retention-days: 7

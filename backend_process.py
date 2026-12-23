@@ -114,9 +114,14 @@ def stop(pid_file: Path, executables: list[Path]) -> None:
         try:
             try:
                 signal.pidfd_send_signal(descriptor, signal.SIGTERM)
-                if not _exited(descriptor, 3000):
+                # Leave room in Decky's five-second unload budget for the caller.
+                if not _exited(descriptor, 2000):
+                    print(
+                        "Backend did not exit after SIGTERM; sending SIGKILL",
+                        flush=True,
+                    )
                     signal.pidfd_send_signal(descriptor, signal.SIGKILL)
-                    if not _exited(descriptor, 3000):
+                    if not _exited(descriptor, 1000):
                         raise RuntimeError("Backend did not exit after SIGKILL")
             except ProcessLookupError:
                 pass

@@ -144,13 +144,16 @@ class PluginLifecycleTests(unittest.TestCase):
     def tearDown(self):
         self.tmpdir.cleanup()
 
-    def test_enable_uses_running_service_without_headphones_check(self):
+    def test_enable_starts_idle_service_without_headphones_check(self):
         async def run_test():
             plugin = Plugin()
             with (
                 patch.object(
                     main.audio_routing, "execute", AsyncMock(return_value=True)
                 ) as service_exec,
+                patch.object(
+                    main.audio_routing, "current_output", AsyncMock(return_value="a")
+                ),
                 patch.object(
                     main.backend_client,
                     "apply_ear_tuner",
@@ -168,7 +171,7 @@ class PluginLifecycleTests(unittest.TestCase):
                     }
                 )
                 self.assertTrue(result)
-                self.assertEqual(service_exec.await_count, 0)
+                service_exec.assert_awaited_once_with("start")
                 self.assertEqual(push.await_count, 1)
 
         __import__("asyncio").run(run_test())
@@ -471,8 +474,85 @@ class PluginRuntimeTests(unittest.IsolatedAsyncioTestCase):
         finally:
             main.decky.logger = logger
 
+    async def test_idle_restore_and_edits_do_not_start_or_probe_audio(self):
+        with (
+            patch.object(
+                main.audio_routing, "execute", AsyncMock(return_value=True)
+            ) as execute,
+            patch.object(main.audio_routing, "current_output", AsyncMock()) as output,
+            patch.object(main.backend_client, "apply_ear_tuner", AsyncMock()) as apply,
+            patch.object(main.backend_client, "is_healthy", AsyncMock()) as health,
+        ):
+            await self.plugin.restore()
+            self.assertTrue(await self.plugin.set_ear_tuner({"left_mode": 4}))
+            await self.plugin._health_check()
+            self.assertEqual((await self.plugin.get_ear_tuner())["left_mode"], 4)
+            execute.assert_awaited_once_with("stop")
+            output.assert_not_awaited()
+            apply.assert_not_awaited()
+            health.assert_not_awaited()
+
+    async def test_warm_resume_cancels_idle_stop_and_next_disable_expires_once(self):
+        enabled = {**DEFAULT_EAR_TUNER, "enabled": True}
+        main.settings.setSetting("ear_tuner", enabled)
+        with (
+            patch.object(main, "time") as clock,
+            patch.object(
+                main.audio_routing, "execute", AsyncMock(return_value=True)
+            ) as execute,
+            patch.object(
+                main.audio_routing, "current_output", AsyncMock(return_value="a")
+            ),
+            patch.object(
+                main.backend_client, "apply_ear_tuner", AsyncMock(return_value=True)
+            ),
+            patch.object(
+                main.backend_client, "is_healthy", AsyncMock(return_value=True)
+            ),
+        ):
+            await self.plugin.restore()
+            execute.assert_awaited_once_with("start")
+            execute.reset_mock()
+            clock.monotonic.return_value = 0
+            self.assertTrue(await self.plugin.set_ear_tuner({"enabled": False}))
+            clock.monotonic.return_value = 59
+            await self.plugin._health_check()
+            self.assertTrue(await self.plugin.set_ear_tuner(enabled))
+            clock.monotonic.return_value = 61
+            await self.plugin._health_check()
+            execute.assert_not_awaited()
+            self.assertTrue(await self.plugin.set_ear_tuner({"enabled": False}))
+            clock.monotonic.return_value = 120
+            self.assertTrue(await self.plugin.set_ear_tuner({"left_level": 3}))
+            await self.plugin._health_check()
+            execute.assert_not_awaited()
+            clock.monotonic.return_value = 121
+            await self.plugin._health_check()
+            await self.plugin._health_check()
+            execute.assert_awaited_once_with("stop")
+            execute.reset_mock()
+            self.assertTrue(await self.plugin.set_ear_tuner(enabled))
+            execute.assert_awaited_once_with("start")
+
+    async def test_failed_cold_enable_cleans_up_and_preserves_settings(self):
+        previous = await self.plugin.get_ear_tuner()
+        with (
+            patch.object(
+                main.audio_routing, "execute", AsyncMock(return_value=True)
+            ) as execute,
+            patch.object(
+                main.backend_client, "apply_ear_tuner", AsyncMock(return_value=False)
+            ),
+        ):
+            self.assertFalse(await self.plugin.set_ear_tuner({"enabled": True}))
+            self.assertEqual(
+                [c.args[0] for c in execute.await_args_list], ["start", "stop"]
+            )
+            self.assertEqual(await self.plugin.get_ear_tuner(), previous)
+
     def test_disabling_ear_tuner_keeps_service_running(self):
         async def run_test():
+            main.settings.setSetting("ear_tuner", {"enabled": True})
             plugin = Plugin()
             with (
                 patch.object(

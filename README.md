@@ -18,6 +18,33 @@ user-controlled starting points, not clinical fittings.
 
 ## For Steam Deck and Steam Machine users
 
+### Lifecycle test build (not a release)
+
+For `0.1.0-beta.3-test.1`, use the inner `ear-tuner.zip` from the successful
+Store build verification workflow on `deck-testing-lifecycle`. Install it via
+Decky's Developer settings, not over a development symlink. Keep the beta 2 ZIP
+below for rollback. Use stereo headphones at low volume.
+
+1. Disable processing, reload the plugin, and check that the engine stays off.
+   Change focus while off, then enable it and verify your settings.
+2. With continuous game audio, toggle off and on within 60 seconds. Listen for
+   clicks, gaps or volume jumps. The engine PID should stay the same.
+3. Turn it off for 65 seconds. Check that audio continues normally and the PID
+   file disappears. Enable again and check for a new PID and restored focus.
+4. While enabled, reconnect headphones, suspend/resume and reboot. Check for
+   restored audio, correct output and no duplicate filters. Repeat while off.
+5. Reload during playback and check for delayed shutdown or forced termination.
+   Note the time of any audible interruption. Reinstall beta 2 if needed.
+
+Optional Konsole checks:
+
+```bash
+cat "$XDG_RUNTIME_DIR/ear-tuner-backend.pid" # absent when idle
+tail -f ~/homebrew/logs/ear-tuner/plugin.log
+```
+
+### Published beta
+
 [Download Ear Tuner 0.1.0 beta 2](https://github.com/collinschupman/decky-ear-tuner-plugin/releases/tag/v0.1.0-beta.2).
 With Decky Loader installed, download `ear-tuner.zip` and leave it zipped. In
 Decky Settings, enable **Developer mode** under **General**, then choose
