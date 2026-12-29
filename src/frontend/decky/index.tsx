@@ -80,7 +80,7 @@ function DeckyApp() {
         />
       </Focusable>
       <style>{`
-        .${scrollPanelClasses.ScrollPanel}:has(.earTunerDeckyFocusBoundary) {
+        .${scrollPanelClasses.ScrollY}:has(.earTunerDeckyFocusBoundary) {
           scroll-padding-top: 150px;
         }
       `}</style>
