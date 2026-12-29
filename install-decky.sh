@@ -12,7 +12,7 @@ LEGACY_PLUGIN_DIRS=(
 SETTINGS_DIR="${DECKY_HOME}/settings/ear-tuner"
 LEGACY_SETTINGS_DIR="${DECKY_HOME}/settings/asymmetrical-hearing"
 DECKY_INSTALL_URL="https://github.com/SteamDeckHomebrew/decky-installer/releases/latest/download/install_release.sh"
-NODE_VERSION="20.20.2"
+NODE_VERSION="24.24.0"
 PNPM_VERSION="9.15.9"
 NODE_CACHE="${XDG_CACHE_HOME:-${HOME}/.cache}/ear-tuner"
 BUILD_DIR="${ROOT_DIR}/native/build-current"
@@ -183,11 +183,11 @@ if [[ "${LINK_ONLY}" == false ]]; then
     case "$(uname -m)" in
         x86_64)
             NODE_ARCH="x64"
-            NODE_SHA256="df770b2a6f130ed8627c9782c988fda9669fa23898329a61a871e32f965e007d"
+            NODE_SHA256="e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17"
             ;;
         aarch64)
             NODE_ARCH="arm64"
-            NODE_SHA256="73093db209e4e9e09dd7d15a47aeaab1b74833830df03efa5f942a1122c5fa71"
+            NODE_SHA256="1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31"
             ;;
         *)
             echo "ERROR: Unsupported architecture: $(uname -m)" >&2
