@@ -6,9 +6,9 @@ but it doesn't replace testing audio on a supported device.
 
 ## Browser preview
 
-The preview needs Node.js supported by `package.json`, pnpm 9.15.9 through
-Corepack, and Python 3.10 or newer. Clone the repository and install
-dependencies:
+The preview needs Node.js 22.22.2 or newer in the 22.x line, or 24.15.0 or newer
+in the 24.x line, pnpm 9.15.9 through Corepack, and Python 3.10 or newer. Clone
+the repository and install dependencies:
 
 ```bash
 git clone --recurse-submodules https://github.com/collinschupman/decky-ear-tuner-plugin.git
