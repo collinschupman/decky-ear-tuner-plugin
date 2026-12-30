@@ -42,6 +42,14 @@ plugin is running.
 
 ## Plugin Database submission
 
+As of December 30, 2026, the submission is open and **not approved**. The author
+[responded to the initial review](https://github.com/SteamDeckHomebrew/decky-plugin-database/pull/1175#issuecomment-7897392769),
+and it's back in the **Ready for review** queue. The reviewer's change request
+still blocks merging until it's cleared. The
+[store build](https://github.com/SteamDeckHomebrew/decky-plugin-database/actions/runs/50699531893/job/156445684795)
+is waiting. The successful project CI and manual ZIP test above are separate
+from the store's build and third-party testing.
+
 - [x] Open the
       [plugin addition PR](https://github.com/SteamDeckHomebrew/decky-plugin-database/pull/1175)
       and pin the tested plugin commit `ab18874`.
