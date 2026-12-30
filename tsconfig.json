@@ -12,5 +12,9 @@
     "forceConsistentCasingInFileNames": true,
     "noEmit": true
   },
-  "include": ["src/frontend", "shared/ear-tuner/src/frontend"]
+  "include": ["src/frontend", "shared/ear-tuner/src/frontend"],
+  "exclude": [
+    "shared/ear-tuner/src/frontend/index.tsx",
+    "shared/ear-tuner/src/frontend/decky/index.tsx"
+  ]
 }
