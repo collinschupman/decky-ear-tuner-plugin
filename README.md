@@ -1,103 +1,98 @@
-# Ear Tuner
+# Ear Tuner for Decky
 
-[![CI](https://github.com/collinschupman/decky-ear-tuner-plugin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/collinschupman/decky-ear-tuner-plugin/actions/workflows/ci.yml)
-[![Beta 2](https://img.shields.io/badge/prerelease-v0.1.0--beta.2-blue)](https://github.com/collinschupman/decky-ear-tuner-plugin/releases/tag/v0.1.0-beta.2)
+Adjust headphone audio from Quick Access on Steam Deck or Steam Machine. Choose
+a focus and strength for both ears, or adjust each ear separately.
 
-Ear Tuner is a Decky Loader plugin designed to make sounds easier to hear in
-games, voice chat, and media. Choose an audio focus and adjustment strength,
-using the same settings for both ears or tuning each ear separately.
+**[Download ear-tuner.zip (beta 2)](https://github.com/collinschupman/decky-ear-tuner-plugin/releases/download/v0.1.0-beta.2/ear-tuner.zip)**
+| [Illustrated guide](docs/README.md) |
+[Release notes and checksums](https://github.com/collinschupman/decky-ear-tuner-plugin/releases/tag/v0.1.0-beta.2)
 
-The
-[cross-platform Ear Tuner repository](https://github.com/collinschupman/ear-tuner)
-contains the shared source and experimental desktop hosts.
+**Beta 2 works in Game Mode. Install it manually from the ZIP.** The
+[Decky Plugin Store submission](https://github.com/SteamDeckHomebrew/decky-plugin-database/pull/1175)
+is open. The store hasn't accepted the plugin yet, so you won't find it in
+Decky's catalog.
 
-**Ear Tuner is intended for use only with stereo headphones.**
+## What's been tested
 
-Ear Tuner does not use an audiogram or calibrated sound levels. Its profiles are
-user-controlled starting points, not clinical fittings.
+The [packaged ZIP](docs/RELEASE_CHECKLIST.md#candidate-validation) was tested on
+a Steam Machine with Decky Loader 4.0.0. Game audio and the listening sample
+played correctly. Turning processing on and off, switching focus modes, and
+adjusting strength separately for each ear all worked. The plugin also
+remembered the settings.
 
-## For Steam Deck and Steam Machine users
+## Install in Decky
 
-[Download Ear Tuner 0.1.0 beta 2](https://github.com/collinschupman/decky-ear-tuner-plugin/releases/tag/v0.1.0-beta.2).
-With Decky Loader installed, download `ear-tuner.zip` and leave it zipped. In
-Decky Settings, enable **Developer mode** under **General**, then choose
-**Developer → Install Plugin from ZIP File** and select the downloaded ZIP.
+You'll need **Decky Loader** and **stereo headphones**.
 
-The release page also includes checksums and an alternative Desktop Mode
-installer. If you need help, [email me](mailto:collinschupman@gmail.com).
+1. Save `ear-tuner.zip` from the link above and **leave it zipped**. Don't use
+   GitHub's source code ZIP.
+2. In **Decky Settings > General**, turn on **Developer mode**.
+3. Choose **Developer > Install Plugin from ZIP File** and select
+   `ear-tuner.zip`.
+4. Open **Ear Tuner** in Quick Access. Start at low volume and turn on **Enable
+   Ear Tuner**.
 
-Ear Tuner is not yet available in the Decky Plugin Store.
+> **Keep your headphones selected in SteamOS.** Don't switch the output to
+> `ear-tuner`. Turn processing off before switching to speakers.
+> [Restore normal playback](docs/README.md#restore-normal-playback)
+
+If you see an `ear-tuner` entry in the SteamOS output list while the plugin is
+running, you can ignore it.
 
 ## Getting started
 
-### 1. Enable Ear Tuner and start listening
+Play a familiar scene or press **Play** under **Listening Sample**. The sample
+loops while you adjust the sound. Press **Stop** when you're done.
 
-Connect stereo headphones, open Ear Tuner from Decky's Quick Access menu, and
-turn on **Enable Ear Tuner**. Play audio from a game, or select **Play** under
-**Listening Sample** while you tune.
+Select **Change** and try **Voices** for dialogue or **Quiet Sounds** for softer
+details. Start on **Weak**. Switch Ear Tuner off and on to compare at the same
+volume.
 
-<img src="assets/usage-overview.jpg" alt="Ear Tuner enabled with the Listening Sample Play button visible" width="420">
+<img src="assets/usage-strength.jpg" alt="Quiet Sounds selected for the left ear, with the strength slider set to Medium" width="300">
 
-### 2. Choose a focus mode
+To adjust just one ear, turn on **Adjust Ears Separately** and choose **None**
+for the other ear. For a reminder in Game Mode, open **Ear Tuner Guide** at the
+bottom of the plugin.
 
-Select **Change**, then choose the area you want to make easier to hear. Select
-**None** to leave that ear unprocessed.
+The [focus modes](docs/README.md#focus-modes) adjust the whole mix. **Voices**
+can't isolate dialogue from music. These are listening preferences, not clinical
+fittings. Ear Tuner doesn't use an audiogram or calibrated sound levels.
 
-<img src="assets/usage-focus-mode.jpg" alt="Ear Tuner focus mode menu showing Low Frequencies, Voices, High Frequencies, Quiet Sounds, and None" width="480">
+## How did it sound?
 
-### 3. Set the strength
+Tell me what became easier to hear and what got in the way. Include your
+headphones, settings, and a short description of the scene. No recording needed.
 
-Start with **Weak**, listen for a moment, and increase the adjustment only if
-needed. Stronger is not always better.
-
-<img src="assets/usage-strength.jpg" alt="Ear Tuner left-ear focus mode and adjustment strength slider" width="420">
-
-By default, the same focus mode and strength apply to both ears. Turn on
-**Adjust Ears Separately** only when your ears need different settings, then
-configure the left and right ear sections independently.
-
-### 4. Open the built-in guide when needed
-
-Select **Ear Tuner Guide** at the bottom of the plugin for a quick reminder of
-the controls and focus modes.
-
-<img src="assets/usage-guide.jpg" alt="Ear Tuner built-in guide showing Quick Start instructions and focus modes" width="420">
-
-### Focus modes
-
-- **Low Frequencies:** emphasizes bass and lower-pitched sounds.
-- **Voices:** brings speech and dialogue forward.
-- **High Frequencies:** emphasizes higher-pitched sounds.
-- **Quiet Sounds:** raises softer sounds while controlling louder peaks.
-- **None:** leaves the selected ear unprocessed.
-
-## Audio output selection
-
-An `ear-tuner` entry may appear in SteamOS audio output settings while the
-plugin is running. You don't need to select it; just select your preferred
-output normally.
-
-Turn Ear Tuner off when switching from stereo headphones to speakers or another
-output.
-
-## I'd love your feedback
-
-Tell me how Ear Tuner works for you: what helps, what doesn't, what feels
-confusing, and what you'd like to see next. No technical knowledge needed.
-
+[Ask a question](https://github.com/collinschupman/decky-ear-tuner-plugin/discussions)
+|
 [Report a problem](https://github.com/collinschupman/decky-ear-tuner-plugin/issues/new?template=bug_report.yml)
-or
-[suggest an idea](https://github.com/collinschupman/decky-ear-tuner-plugin/issues/new?template=feature_request.yml)
-through GitHub Issues. For general questions, use
-[GitHub Discussions](https://github.com/collinschupman/decky-ear-tuner-plugin/discussions)
-or [email me](mailto:collinschupman@gmail.com). For a problem, include your
-headphones, settings, and what happened if you can.
+|
+[Suggest an idea](https://github.com/collinschupman/decky-ear-tuner-plugin/issues/new?template=feature_request.yml)
+| [Email me](mailto:collinschupman@gmail.com)
+
+For Mac, Windows, or Linux without Decky, see
+[Desktop Preview 1](https://github.com/collinschupman/ear-tuner/releases/tag/desktop-preview.1).
+
+## In development
+
+The store submission uses the same plugin revision as beta 2. Neither includes
+these changes:
+
+- **On `main`:** a
+  [Decky UI 5 update](https://github.com/collinschupman/decky-ear-tuner-plugin/commit/bd7f090c32f6b0c4ee66b294d82cfdd27226cc96)
+  fixes scrolling through the controls on newer versions of Steam.
+- **Experimental:** the
+  [on-demand audio branch](https://github.com/collinschupman/decky-ear-tuner-plugin/tree/deck-testing-lifecycle)
+  starts the audio engine when needed and stops it after about a minute of
+  bypass. Beta 2 keeps the engine running when processing is off.
+
+See the
+[store review checklist](docs/RELEASE_CHECKLIST.md#plugin-database-submission)
+for outstanding testing and approval steps.
 
 ## For developers
 
-See the [developer guide](docs/DEVELOPERS.md) to build, test, and extend the
-plugin.
-
-Enjoy!
-
-Collin Schupman ([collinschupman@gmail.com](mailto:collinschupman@gmail.com))
+[Build the plugin](docs/DEVELOPERS.md) |
+[Decky integration](docs/ARCHITECTURE.md) |
+[Shared C++ engine](https://github.com/collinschupman/ear-tuner) |
+[Experimental DSP benchmarks](https://github.com/collinschupman/ear-tuner/blob/939c753023402bcbcde0e34ea86cacc39593b986/docs/RESEARCH.md#physical-hardware-benchmarks)
