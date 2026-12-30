@@ -7,7 +7,7 @@ a focus and strength for both ears, or adjust each ear separately.
 | [Illustrated guide](docs/README.md) |
 [Release notes and checksums](https://github.com/collinschupman/decky-ear-tuner-plugin/releases/tag/v0.1.0-beta.2)
 
-**Beta 2 works in Game Mode. Install it manually from the ZIP.** The
+**Beta 2 is a manual install from the ZIP, for testing in Game Mode.** The
 [Decky Plugin Store submission](https://github.com/SteamDeckHomebrew/decky-plugin-database/pull/1175)
 is open. The store hasn't accepted the plugin yet, so you won't find it in
 Decky's catalog.
@@ -18,7 +18,12 @@ The [packaged ZIP](docs/RELEASE_CHECKLIST.md#candidate-validation) was tested on
 a Steam Machine with Decky Loader 4.0.0. Game audio and the listening sample
 played correctly. Turning processing on and off, switching focus modes, and
 adjusting strength separately for each ear all worked. The plugin also
-remembered the settings.
+remembered the settings. The ZIP hasn't been through the same test on a Steam
+Deck yet.
+
+**Known issue in beta 2:** on newer versions of Steam, controls may not scroll
+into view correctly. The fix is [on `main`](#in-development), but not in the
+ZIP.
 
 ## Install in Decky
 
@@ -80,7 +85,8 @@ these changes:
 
 - **On `main`:** a
   [Decky UI 5 update](https://github.com/collinschupman/decky-ear-tuner-plugin/commit/bd7f090c32f6b0c4ee66b294d82cfdd27226cc96)
-  fixes scrolling through the controls on newer versions of Steam.
+  fixes scrolling through the controls on newer versions of Steam. It has been
+  tried on a Steam Deck.
 - **Experimental:** the
   [on-demand audio branch](https://github.com/collinschupman/decky-ear-tuner-plugin/tree/deck-testing-lifecycle)
   starts the audio engine when needed and stops it after about a minute of

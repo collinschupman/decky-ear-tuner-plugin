@@ -16,7 +16,9 @@ The ZIP was [tested in Game Mode](RELEASE_CHECKLIST.md#candidate-validation) on
 a Steam Machine with Decky Loader 4.0.0. The
 [store submission](https://github.com/SteamDeckHomebrew/decky-plugin-database/pull/1175)
 is open but not approved. This guide covers the manual beta install, not the
-[changes in development](../README.md#in-development).
+[changes in development](../README.md#in-development). See
+[what's been tested](../README.md#whats-been-tested) for a known scrolling issue
+on newer versions of Steam.
 
 ## 1. Pick something to listen to
 
