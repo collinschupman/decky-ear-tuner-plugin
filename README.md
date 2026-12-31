@@ -83,6 +83,9 @@ For Mac, Windows, or Linux without Decky, see
 The store submission uses the same plugin revision as beta 2. Neither includes
 these changes:
 
+- **Shared audio engine:** independent-ear fades, non-finite sample handling,
+  and SIMD are in the shared repository's source. They are not in the beta 2
+  backend or the current store submission.
 - **On `main`:** a
   [Decky UI 5 update](https://github.com/collinschupman/decky-ear-tuner-plugin/commit/bd7f090c32f6b0c4ee66b294d82cfdd27226cc96)
   fixes scrolling through the controls on newer versions of Steam. It has been
