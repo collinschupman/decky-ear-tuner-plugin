@@ -55,7 +55,7 @@ fittings. Ear Tuner doesn't use an audiogram or calibrated sound levels.
 
 ## How did it sound?
 
-[Share listening feedback](https://github.com/collinschupman/decky-ear-tuner-plugin/discussions/new?category=general).
+[Share listening feedback](https://github.com/collinschupman/decky-ear-tuner-plugin/discussions/26).
 What became easier to hear? What got in the way? Include your headphones,
 settings, and a short description of the scene. Leave out recordings and
 personal information.
