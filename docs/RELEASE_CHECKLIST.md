@@ -16,8 +16,10 @@ before changing the store pin. A GitHub prerelease is not store approval.
       [Decky CLI archive](https://github.com/collinschupman/decky-ear-tuner-plugin/actions/runs/50693864130)
       contains the Python runtime, service, sample and tracked executable.
       [Linux CI](https://github.com/collinschupman/decky-ear-tuner-plugin/actions/runs/50545438631)
-      built the executable from shared source `62fb896` with Clang. Both
-      published archives contain the same executable, SHA-256
+      built the executable from shared source `62fb896` with Clang. The pinned
+      revision `471ddff` updated the tracked binary and documentation without
+      changing the DSP or native source. Both published archives contain the
+      same executable, SHA-256
       `4d53108198817b854c9d724b0f659ce72561323fd61c4bf72945de5a59027acf`.
 - [x] Test the ZIP in Game Mode on a Steam Machine with Decky Loader 4.0.0. The
       listening sample, enable/disable, focus modes, strength, separate-ear

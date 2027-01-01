@@ -1,24 +1,20 @@
 # Ear Tuner for Decky: illustrated guide
 
-[Install the beta](../README.md#install-in-decky) | [Focus modes](#focus-modes)
+[Install in Decky](../README.md#install-in-decky) | [Focus modes](#focus-modes)
 | [Restore normal playback](#restore-normal-playback)
 
 ## Before you start
 
 Use **stereo headphones**. If you're installing for the first time, use
 `ear-tuner.zip`, not GitHub's source code ZIP. The
-[beta 2 release](https://github.com/collinschupman/decky-ear-tuner-plugin/releases/tag/v0.1.0-beta.2)
+[release page](https://github.com/collinschupman/decky-ear-tuner-plugin/releases/tag/v0.1.0-beta.2)
 also has checksums and an alternative Desktop Mode installer. Use one method
 only. If you have a development link, follow the
 [development uninstall instructions](DEVELOPERS.md#test-on-steam-deck) first.
 
-The ZIP was [tested in Game Mode](RELEASE_CHECKLIST.md#candidate-validation) on
-a Steam Machine with Decky Loader 4.0.0. The
-[store submission](https://github.com/SteamDeckHomebrew/decky-plugin-database/pull/1175)
-is open but not approved. This guide covers the manual beta install, not the
-[changes in development](../README.md#in-development). See
-[what's been tested](../README.md#whats-been-tested) for a known scrolling issue
-on newer versions of Steam.
+On newer versions of Steam, some controls in the downloadable plugin may not
+scroll into view. See [what's been tested](../README.md#whats-been-tested) for
+details by device and build.
 
 ## 1. Pick something to listen to
 

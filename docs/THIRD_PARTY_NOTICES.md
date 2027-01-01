@@ -1,11 +1,15 @@
 # Third-party notices
 
-Ear Tuner's frontend bundle includes code from the following projects:
+The Decky frontend built from this repository uses the following versions:
 
-- `@decky/api` 1.1.3, Copyright SteamDeckHomebrew Team, licensed under the GNU
+- `@decky/api` 1.2.0, Copyright SteamDeckHomebrew Team, licensed under the GNU
   Lesser General Public License version 2.1.
-- `@decky/ui` 4.12.1, Copyright SteamDeckHomebrew Team, licensed under the GNU
+- `@decky/ui` 5.0.4, Copyright SteamDeckHomebrew Team, licensed under the GNU
   Lesser General Public License version 2.1.
+
+The
+[published Decky plugin](https://github.com/collinschupman/decky-ear-tuner-plugin/releases/tag/v0.1.0-beta.2)
+used `@decky/api` 1.1.3 and `@decky/ui` 4.12.1 under the same license.
 
 The store package includes the applicable license text at
 `dist/licenses/LGPL-2.1.txt`. The release archive also includes it at

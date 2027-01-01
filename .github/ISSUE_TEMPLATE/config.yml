@@ -1,0 +1,10 @@
+contact_links:
+  - name: Suggest an idea
+    url: https://github.com/collinschupman/decky-ear-tuner-plugin/discussions/new?category=ideas
+    about: Describe the listening situation and what would help.
+  - name: Ask a question
+    url: https://github.com/collinschupman/decky-ear-tuner-plugin/discussions/new?category=q-a
+    about: Get help installing or using Ear Tuner in Decky.
+  - name: Report a desktop app problem
+    url: https://github.com/collinschupman/ear-tuner/issues/new?template=bug_report.yml
+    about: Report a problem with the standalone macOS, Windows, or Linux app.
